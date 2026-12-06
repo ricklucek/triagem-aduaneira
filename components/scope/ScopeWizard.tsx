@@ -48,9 +48,12 @@ import ExistingClientScopeDialog from "./ExistingClientScopeDialog";
 import { clientsApi } from "@/lib/api/services/clients";
 import type { ClientApi } from "@/lib/api/types/client-api";
 import { AxiosError } from "@/lib/vendor/axios";
+import { ScopeAttachmentStep } from "./ScopeAttachments";
 
-function buildEtapas(data: EscopoForm): EtapaFormulario[] {
-  const etapas: EtapaFormulario[] = ["SOBRE_EMPRESA", "CONTATOS", "OPERACAO"];
+type ScopeStep = EtapaFormulario | "ANEXOS";
+
+function buildEtapas(data: EscopoForm): ScopeStep[] {
+  const etapas: ScopeStep[] = ["SOBRE_EMPRESA", "CONTATOS", "OPERACAO"];
 
   if (data.operacao.tipos.includes("IMPORTACAO")) {
     etapas.push("IMPORTACAO", "SERVICOS_IMPORTACAO");
@@ -60,11 +63,11 @@ function buildEtapas(data: EscopoForm): EtapaFormulario[] {
     etapas.push("EXPORTACAO", "SERVICOS_EXPORTACAO");
   }
 
-  etapas.push("FINANCEIRO");
+  etapas.push("FINANCEIRO", "ANEXOS");
   return etapas;
 }
 
-const STEP_ERROR_PREFIXES: Record<EtapaFormulario, string[]> = {
+const STEP_ERROR_PREFIXES: Record<ScopeStep, string[]> = {
   SOBRE_EMPRESA: ["sobreEmpresa."],
   CONTATOS: ["contatos."],
   OPERACAO: ["operacao.tipos"],
@@ -73,6 +76,7 @@ const STEP_ERROR_PREFIXES: Record<EtapaFormulario, string[]> = {
   EXPORTACAO: ["operacao.exportacao."],
   SERVICOS_EXPORTACAO: ["servicos.exportacao."],
   FINANCEIRO: ["financeiro."],
+  ANEXOS: [],
 };
 
 const GLOBAL_ERROR_PREFIXES = [
@@ -83,7 +87,7 @@ const GLOBAL_ERROR_PREFIXES = [
   "financeiro.",
 ];
 
-function getStepForErrorPath(path: string, etapas: EtapaFormulario[]) {
+function getStepForErrorPath(path: string, etapas: ScopeStep[]) {
   return (
     etapas.find((etapa) =>
       STEP_ERROR_PREFIXES[etapa].some(
@@ -93,7 +97,7 @@ function getStepForErrorPath(path: string, etapas: EtapaFormulario[]) {
   );
 }
 
-function getScopedErrorPath(path: string, etapa: EtapaFormulario) {
+function getScopedErrorPath(path: string, etapa: ScopeStep) {
   for (const prefix of STEP_ERROR_PREFIXES[etapa]) {
     if (path === prefix || path.startsWith(prefix)) {
       return path.replace(prefix, "");
@@ -109,7 +113,7 @@ function escapeSelectorValue(value: string) {
     : value.replace(/[^a-zA-Z0-9_-]/g, "\\$&");
 }
 
-const STEP_LABELS: Record<EtapaFormulario, string> = {
+const STEP_LABELS: Record<ScopeStep, string> = {
   SOBRE_EMPRESA: "Sobre a Empresa",
   CONTATOS: "Contatos",
   OPERACAO: "Operação",
@@ -118,6 +122,7 @@ const STEP_LABELS: Record<EtapaFormulario, string> = {
   EXPORTACAO: "Exportação",
   SERVICOS_EXPORTACAO: "Serviços Exportação",
   FINANCEIRO: "Financeiro",
+  ANEXOS: "Anexos (opcional)",
 };
 
 type Props = {
@@ -141,6 +146,8 @@ export default function ScopeWizard({
 }: Props) {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
+  const [attachmentsBusy, setAttachmentsBusy] = useState(false);
+  const controlsBusy = saving || attachmentsBusy;
   const [savedMessage, setSavedMessage] = useState("Não salvo");
   const [errorSheetOpen, setErrorSheetOpen] = useState(false);
   const [existingScopeClient, setExistingScopeClient] =
@@ -155,8 +162,8 @@ export default function ScopeWizard({
   const etapas = useMemo(() => buildEtapas(form), [form]);
 
   const stepFromUrl = searchParams.get("step");
-  const etapaAtual = etapas.includes(stepFromUrl as EtapaFormulario)
-    ? (stepFromUrl as EtapaFormulario)
+  const etapaAtual = etapas.includes(stepFromUrl as ScopeStep)
+    ? (stepFromUrl as ScopeStep)
     : etapas[0];
 
   const etapaAtualIndex = etapas.indexOf(etapaAtual);
@@ -262,7 +269,11 @@ export default function ScopeWizard({
   );
 
   const navigateToStep = useCallback(
-    (nextStep: EtapaFormulario, method: "push" | "replace" = "push") => {
+    (nextStep: ScopeStep, method: "push" | "replace" = "push") => {
+      if (attachmentsBusy) {
+        toast.error("Aguarde o envio dos anexos antes de mudar de etapa.");
+        return;
+      }
       const q = new URLSearchParams(searchParams.toString());
       q.set("step", nextStep);
 
@@ -275,11 +286,11 @@ export default function ScopeWizard({
 
       router.push(url);
     },
-    [pathname, router, searchParams],
+    [pathname, router, searchParams, attachmentsBusy],
   );
 
   async function proximaEtapa() {
-    const result = validarEtapa(etapaAtual, form);
+    const result = etapaAtual === "ANEXOS" ? { ok: true, errors: {} } : validarEtapa(etapaAtual, form);
     setErrors(result.errors);
 
     if (!result.ok) {
@@ -392,6 +403,9 @@ export default function ScopeWizard({
 
   function renderEtapa() {
     switch (etapaAtual) {
+      case "ANEXOS":
+        return <ScopeAttachmentStep scopeId={scopeId} onBusyChange={setAttachmentsBusy} />;
+
       case "SOBRE_EMPRESA":
         return (
           <StepSobreEmpresa
@@ -534,7 +548,7 @@ export default function ScopeWizard({
             <SecondaryButton
               type="button"
               onClick={etapaAnterior}
-              disabled={saving}
+              disabled={controlsBusy}
             >
               Anterior
             </SecondaryButton>
@@ -545,7 +559,7 @@ export default function ScopeWizard({
         right={
           <div style={{ display: "flex", gap: 8 }}>
             {isLastStep ? (
-              <PrimaryButton type="button" onClick={publicar} disabled={saving}>
+              <PrimaryButton type="button" onClick={publicar} disabled={controlsBusy}>
                 Publicar
               </PrimaryButton>
             ) : (
@@ -553,7 +567,7 @@ export default function ScopeWizard({
                 <SecondaryButton
                   type="button"
                   onClick={finalizar}
-                  disabled={saving}
+                  disabled={controlsBusy}
                 >
                   Salvar rascunho
                 </SecondaryButton>
@@ -561,7 +575,7 @@ export default function ScopeWizard({
                 <PrimaryButton
                   type="button"
                   onClick={proximaEtapa}
-                  disabled={saving}
+                  disabled={controlsBusy}
                 >
                   Próximo
                 </PrimaryButton>
