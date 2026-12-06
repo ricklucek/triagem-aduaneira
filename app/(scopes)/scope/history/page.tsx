@@ -71,6 +71,8 @@ const actionLabels: Record<string, string> = {
   "scope.deactivated": "Escopo inativado",
   "scope.reactivated": "Escopo reativado",
   "scope.deleted": "Escopo excluído",
+  "scope.attachment_uploaded": "Anexo adicionado",
+  "scope.attachment_deleted": "Anexo removido",
   "scope.bulk_updated": "Alteração em massa",
   "scope.reversed": "Reversão de escopo",
   "user.created": "Usuário criado",
@@ -82,6 +84,10 @@ const actionLabels: Record<string, string> = {
 };
 
 const fieldLabels: Record<string, string> = {
+  size_bytes: "Tamanho do arquivo",
+  content_type: "Tipo do arquivo",
+  uploaded_at: "Data do envio",
+  uploaded_by: "Enviado por",
   status: "Status",
   archivedFromStatus: "Estado antes da inativação",
   archivedAt: "Data da inativação",

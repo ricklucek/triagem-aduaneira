@@ -14,7 +14,10 @@ import {
   Loader2,
   RotateCw,
   X,
+  UploadCloud,
 } from "lucide-react";
+import { ScopeAttachments } from "@/components/scope/ScopeAttachments";
+import { useScopeAttachments } from "@/lib/api/hooks/use-scope-attachments";
 
 import type { EscopoForm } from "@/domain/scope/types";
 import { LOCAIS } from "@/domain/scope/locations";
@@ -1210,9 +1213,11 @@ function ExportCustomsServicesView({
 function ScopeDetails({
   scope,
   versionLabel,
+  attachments,
 }: {
   scope: EscopoForm;
   versionLabel: string;
+  attachments?: React.ReactNode;
 }) {
   const importacao = scope.operacao.importacao;
   const exportacao = scope.operacao.exportacao;
@@ -1762,13 +1767,14 @@ function ScopeDetails({
         <Badge>{versionLabel}</Badge>
       </div>
 
-      <ScopeViewTabs tabs={tabs} />
+      <ScopeViewTabs tabs={attachments ? [...tabs, { id: "anexos", label: "Anexos", content: attachments }] : tabs} />
     </Card>
   );
 }
 
 export default function ViewScope({ id }: { id: string }) {
   const router = useRouter();
+  const [uploadOpen, setUploadOpen] = useState(false);
   const [exporting, setExporting] = useState<"pdf" | "excel" | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
 
@@ -1777,6 +1783,7 @@ export default function ViewScope({ id }: { id: string }) {
     isLoading: loadingScope,
     error: scopeError,
   } = useScope(id);
+  const attachments = useScopeAttachments(scopeResponse ? id : null);
 
   const selectedScope = useMemo(
     () => scopeResponse?.draft ?? null,
@@ -1871,6 +1878,11 @@ export default function ViewScope({ id }: { id: string }) {
           </div>
 
           <div className="flex items-center gap-2 print:hidden">
+            {scopeResponse?.status === "published" && attachments.data?.can_manage ? (
+              <Button type="button" variant="outline" onClick={() => setUploadOpen(true)}>
+                <UploadCloud className="size-4" />Adicionar anexos
+              </Button>
+            ) : null}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="outline" disabled={Boolean(exporting)}>
@@ -1910,7 +1922,9 @@ export default function ViewScope({ id }: { id: string }) {
         ) : null}
       </Card>
 
-      <ScopeDetails scope={selectedScope} versionLabel="Escopo atual" />
+      <ScopeDetails scope={selectedScope} versionLabel="Escopo atual" attachments={
+        <ScopeAttachments scopeId={id} resource={attachments} uploadOpen={uploadOpen} onUploadOpenChange={setUploadOpen} />
+      } />
 
       <style jsx global>{`
         @media print {
