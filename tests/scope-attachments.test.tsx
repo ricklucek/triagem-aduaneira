@@ -53,7 +53,7 @@ function resource(
         max_bytes: 25 * 1024 * 1024,
         max_batch: 10,
         max_files: 100,
-        extensions: [".pdf", ".csv", ".xlsx"],
+        extensions: [".pdf", ".csv", ".xlsx", ".xml"],
       },
     },
     isLoading: false,
@@ -90,6 +90,21 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("anexos de escopos", () => {
+  it("permite selecionar XML conforme os formatos retornados pela API", async () => {
+    render(
+      <ScopeAttachments scopeId="scope" resource={resource()} inlineUpload />,
+    );
+    const input = screen.getByLabelText("Selecionar arquivos para anexar");
+    expect(input.getAttribute("accept")).toContain(".xml");
+    const file = new File(["<documento/>"], "Nota Fiscal.XML", {
+      type: "application/xml",
+    });
+    fireEvent.change(input, { target: { files: [file] } });
+    await screen.findByLabelText("Arquivo enviado");
+    expect(scopeAttachmentApi.begin).toHaveBeenCalledWith("scope", file);
+    expect(screen.getByText("xml")).toBeTruthy();
+  });
+
   it("libera a navegação do formulário se o usuário sair da etapa durante um envio", async () => {
     vi.mocked(uploadAttachmentFile).mockImplementation(
       (_file, _grant, _progress, signal) =>
