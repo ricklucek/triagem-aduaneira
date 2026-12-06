@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   Download,
   File,
+  FileCode2,
   FileImage,
   FileSpreadsheet,
   FileText,
@@ -51,13 +52,16 @@ function fileSize(bytes: number) {
 
 function FileIcon({ name, large = false }: { name: string; large?: boolean }) {
   const extension = name.split(".").pop()?.toLowerCase() ?? "";
-  const Icon = /^(xls|xlsx|csv)$/.test(extension)
-    ? FileSpreadsheet
-    : /^(jpg|jpeg|png|webp)$/.test(extension)
-      ? FileImage
-      : /^(pdf|txt|doc|docx|ppt|pptx)$/.test(extension)
-        ? FileText
-        : File;
+  const Icon =
+    extension === "xml"
+      ? FileCode2
+      : /^(xls|xlsx|csv)$/.test(extension)
+        ? FileSpreadsheet
+        : /^(jpg|jpeg|png|webp)$/.test(extension)
+          ? FileImage
+          : /^(pdf|txt|doc|docx|ppt|pptx)$/.test(extension)
+            ? FileText
+            : File;
   return (
     <div
       className={cn(
@@ -311,7 +315,7 @@ function AttachmentUploader({
           {fileSize(limits.max_bytes)} por arquivo
         </span>
         <span className="max-w-lg text-xs text-muted-foreground">
-          PDF, planilhas, documentos, textos e imagens
+          PDF, XML, planilhas, documentos, textos e imagens
         </span>
       </button>
       {queue.length ? (

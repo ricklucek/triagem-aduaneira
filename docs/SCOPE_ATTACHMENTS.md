@@ -11,7 +11,7 @@ O front não contém nome de bucket ou chaves de serviço. A API retorna os limi
 - Última etapa do formulário: **Anexos (opcional)**. Drag/drop ou seleção múltipla, progresso por arquivo e até três uploads simultâneos. Sem anexos é possível publicar normalmente. Templates não incluem arquivos de clientes.
 - Durante envios a navegação entre etapas e a publicação ficam bloqueadas; fechar/recarregar o navegador apresenta o aviso padrão. Sair por outra navegação interrompe os uploads em andamento, que não aparecem como anexos confirmados.
 - Erros ficam por arquivo, com ação de repetir/cancelar. Uma falha na confirmação repete somente a confirmação, mantendo os arquivos já enviados. Uploads são independentes do JSON e das versões de publicação.
-- Consulta: aba **Anexos**, lista/galeria, ícones por extensão, tamanho, autor, data, download e remoção com confirmação. Miniaturas são apenas de imagens e usam URLs temporárias.
+- Consulta: aba **Anexos**, lista/galeria, ícones por extensão (incluindo XML), tamanho, autor, data, download e remoção com confirmação. Miniaturas são apenas de imagens e usam URLs temporárias. O formato XML é informado pela API como `application/xml` e aceito pelo seletor de arquivos quando habilitado no servidor.
 - Escopo publicado: botão superior **Adicionar anexos** abre um diálogo de envio rápido. A consulta atualiza ao concluir o lote.
 - Escopo inativo: sem envio/remoção, respeitando a capacidade retornada pela API. Outros perfis não recebem botões de manutenção.
 - PDF/Excel gerados a partir do formulário não incorporam os arquivos anexados; os anexos são baixados individualmente na nova aba.
