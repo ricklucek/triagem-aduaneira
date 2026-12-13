@@ -14,7 +14,10 @@ import {
 } from "@/components/scope/directory/model";
 import { buildReport } from "@/components/scope/directory/report";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 vi.mock("@/lib/auth/session-storage", () => ({
   useAuthSession: () => ({ user: { id: "me", role: "comercial" } }),
 }));

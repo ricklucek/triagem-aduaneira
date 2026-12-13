@@ -18,7 +18,10 @@ export function useAdminDashboard() {
   return useSWR("dashboard:admin", dashboardApi.getAdminMetrics);
 }
 
-export function useAdminDashboardMetrics(filters: AdminDashboardMetricsFilters) {
+export function useAdminDashboardMetrics(
+  filters: AdminDashboardMetricsFilters,
+  enabled = true,
+) {
   const key = [
     "dashboard:admin:metrics",
     filters.status ?? "",
@@ -27,7 +30,9 @@ export function useAdminDashboardMetrics(filters: AdminDashboardMetricsFilters) 
     filters.tagId ?? "",
   ].toLocaleString();
 
-  return useSWR(key, () => dashboardApi.getAdminDashboardMetrics(filters));
+  return useSWR(enabled ? key : null, () =>
+    dashboardApi.getAdminDashboardMetrics(filters),
+  );
 }
 
 export function useAdminScopesByUser(filters: ScopesByUserFilters) {

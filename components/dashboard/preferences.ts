@@ -1,15 +1,20 @@
 import type { UserRole } from "@/lib/api/types/auth-api";
+import {
+  pendingByRole,
+  pendingLabels,
+} from "@/components/scope/directory/pending";
 
 export const panelLabels = {
+  ...pendingLabels,
   totalScopes: "Escopos publicados",
   monthCreatedScopes: "Criados neste mês",
   weekCreatedScopes: "Criados nesta semana",
   outdatedScopes: "Criados há mais de 365 dias",
   totalEnabledServices: "Serviços habilitados",
   totalDistinctServices: "Tipos de serviço",
-  scopesBySector: "Escopos por setor",
-  clientsBySector: "Clientes por setor",
-  services: "Detalhes dos serviços",
+  scopesBySector: "Escopos por responsável",
+  clientsBySector: "Clientes por analista",
+  services: "Serviços nos escopos",
   assignments: "Atribuições como analista",
   created: "Escopos criados por mim",
   clients: "Clientes com escopo publicado",
@@ -22,21 +27,35 @@ const teamDefaults: Panel[] = [
   "totalScopes",
   "monthCreatedScopes",
   "weekCreatedScopes",
-  "outdatedScopes",
   "scopesBySector",
   "clientsBySector",
 ];
 
 export const defaults: Record<UserRole, Panel[]> = {
-  admin: [...teamDefaults, "services"],
-  comercial: teamDefaults,
-  operacao: ["assignments", "created", "totalScopes"],
-  credenciamento: ["clients", "activeClients", "inactiveClients"],
+  admin: [...pendingByRole.admin, ...teamDefaults, "services"],
+  comercial: [...pendingByRole.comercial, ...teamDefaults],
+  operacao: [
+    ...pendingByRole.operacao,
+    "assignments",
+    "created",
+    "totalScopes",
+  ],
+  credenciamento: [
+    ...pendingByRole.credenciamento,
+    "clients",
+    "activeClients",
+    "inactiveClients",
+  ],
 };
 
 export const available: Record<UserRole, Panel[]> = {
-  admin: [...defaults.admin, "totalEnabledServices", "totalDistinctServices"],
-  comercial: [...defaults.comercial, "totalDistinctServices"],
+  admin: [
+    ...defaults.admin,
+    "outdatedScopes",
+    "totalEnabledServices",
+    "totalDistinctServices",
+  ],
+  comercial: [...defaults.comercial, "outdatedScopes", "totalDistinctServices"],
   operacao: defaults.operacao,
   credenciamento: defaults.credenciamento,
 };

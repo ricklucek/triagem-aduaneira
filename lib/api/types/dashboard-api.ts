@@ -90,6 +90,9 @@ export interface UserScopeItem {
 
 export interface UserScopesResponse {
   items: UserScopeItem[];
+  total: number;
+  offset: number;
+  limit: number;
 }
 
 export interface ClientsByUserFilters extends AdminDashboardMetricsFilters {
