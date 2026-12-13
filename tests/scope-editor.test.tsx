@@ -52,8 +52,16 @@ function Editor({ initial = escopoFormDefault }: { initial?: EscopoForm }) {
 beforeEach(() => {
   state.query = "";
   vi.clearAllMocks();
+  // O jsdom não implementa a rolagem agendada ao abrir uma etapa por campo.
+  Object.defineProperty(HTMLElement.prototype, "scrollIntoView", {
+    configurable: true,
+    value: vi.fn(),
+  });
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
+});
 
 describe("Manutenção do escopo", () => {
   it("mantém os dados cadastrados e não substitui uma edição feita durante a busca de CNPJ", async () => {
