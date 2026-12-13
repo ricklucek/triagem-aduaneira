@@ -34,14 +34,14 @@ export default function LoginPage() {
 
   return (
     <main className="casco-login grid min-h-svh grid-rows-[auto_1fr] bg-card text-card-foreground md:grid-cols-2 md:grid-rows-1">
-      <div className="relative isolate flex min-h-48 flex-col items-center justify-center overflow-hidden bg-casco-graphite text-center text-white">
+      <div className="relative isolate flex min-h-56 flex-col items-center justify-center overflow-hidden border-b-[3px] border-casco-red bg-casco-graphite text-center text-white md:border-r-[3px] md:border-b-0">
         <Image
           src="/casco/logistica.webp"
           alt=""
           width={1536}
           height={1024}
           unoptimized
-          className="pointer-events-none absolute bottom-1/2 w-44 max-w-[90%] opacity-55 mix-blend-screen [mask-image:radial-gradient(ellipse_at_center,black_35%,transparent_76%)] md:bottom-[55%] md:w-[min(33vw,60svh,29rem)]"
+          className="pointer-events-none absolute bottom-[calc(50%-1rem)] w-44 max-w-[90%] mix-blend-screen [mask-image:radial-gradient(ellipse_at_center,black_48%,transparent_76%)] md:bottom-[calc(50%+0.75rem)] md:w-[min(33vw,60svh,29rem)]"
         />
         <Image
           src="/casco/logo-branco.png"
@@ -49,9 +49,9 @@ export default function LoginPage() {
           height={51}
           alt="Grupo Casco"
           unoptimized
-          className="absolute top-1/2 h-auto w-36 md:w-[min(32vw,15.375rem)] md:-translate-y-1/2"
+          className="absolute top-[calc(50%+0.5rem)] h-auto w-36 md:top-1/2 md:w-[min(32vw,15.375rem)] md:-translate-y-1/2"
         />
-        <p className="absolute top-[calc(50%+2.8rem)] font-heading text-base font-medium tracking-tight text-white/90 md:top-[calc(50%+3rem)] md:text-2xl">
+        <p className="absolute top-[calc(50%+3.25rem)] font-heading text-[1.375rem] leading-tight font-semibold tracking-tight md:text-[clamp(1.875rem,3vw,2.75rem)]">
           Gestão de escopos
         </p>
       </div>
