@@ -541,7 +541,7 @@ export default function ScopeWizard({
           </div>
         </div>
 
-        <div className="grid flex-1 grid-cols-1 content-start items-start gap-4 px-3 @lg:px-6 @4xl:grid-cols-[15rem_minmax(0,1fr)] @4xl:gap-5 @5xl:px-8">
+        <div className="grid flex-1 grid-cols-1 content-start items-start gap-4 px-3 @lg:px-6 @4xl:grid-cols-[minmax(0,1fr)_15rem] @4xl:gap-5 @5xl:px-8">
           <ScopeSteps
             steps={etapas}
             current={etapaAtual}
@@ -549,7 +549,7 @@ export default function ScopeWizard({
             disabled={controlsBusy}
             issues={issues}
           />
-          <div className="min-w-0 rounded-2xl bg-card p-4 @lg:p-5 @5xl:p-6">
+          <div className="min-w-0 rounded-2xl bg-card p-4 @lg:p-5 @4xl:order-first @5xl:p-6">
             <h2
               ref={stepHeading}
               tabIndex={-1}
