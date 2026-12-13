@@ -1,4 +1,8 @@
 export const API_ROUTES = {
+  directory: {
+    list: (area: string) => `/directory/${area}`,
+    preferences: (area: string) => `/directory/${area}/preferences`,
+  },
   auth: {
     login: "/auth/login",
     refresh: "/auth/refresh",

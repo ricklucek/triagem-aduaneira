@@ -1,3 +1,4 @@
+import { ChevronRight } from "lucide-react";
 import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import UserMenu from "../user/userMenu";
@@ -10,33 +11,35 @@ export default function DashboardHeader({
   headerText: string;
 }) {
   return (
-    <header className="flex h-16 shrink-0 z-10 items-center gap-2 transition-[height] ease-linear">
-      <div
-        className="
-                fixed w-full z-10
-                h-16 flex items-center justify-between px-4
-                border-b border-border bg-background/90 text-foreground shadow-sm
-                backdrop-blur supports-backdrop-filter:bg-background/75
-                "
-      >
-        <div className="flex items-center gap-2 min-w-0">
-          <SidebarTrigger className="-ml-1" />
-          <Separator
-            orientation="vertical"
-            className="mr-2 data-[orientation=vertical]:h-4"
-          />
-          <div className="min-w-0">
-            <span className="text-lg font-semibold text-foreground sm:text-2xl">
-              {headerText}
-            </span>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-4">
-          <ThemeToggle />
-          <NotificationsPanel />
-          <UserMenu />
-        </div>
+    <header className="sticky top-0 z-20 flex h-16 min-w-0 shrink-0 items-center justify-between gap-2 border-b bg-card px-3 text-card-foreground sm:px-5 lg:px-8 print:hidden">
+      <div className="flex min-w-0 items-center gap-2 text-sm sm:gap-3">
+        <SidebarTrigger
+          aria-label="Alternar menu lateral"
+          className="-ml-1 size-8 shrink-0 text-muted-foreground"
+        />
+        <Separator
+          orientation="vertical"
+          className="hidden data-[orientation=vertical]:h-5 sm:block"
+        />
+        <span className="hidden shrink-0 text-muted-foreground lg:inline">
+          Grupo Casco
+        </span>
+        <ChevronRight
+          aria-hidden
+          className="hidden size-4 shrink-0 text-muted-foreground/70 lg:block"
+        />
+        <span className="truncate font-semibold" title={headerText}>
+          {headerText}
+        </span>
+      </div>
+      <div className="flex shrink-0 items-center gap-0.5 sm:gap-2">
+        <ThemeToggle />
+        <NotificationsPanel />
+        <Separator
+          orientation="vertical"
+          className="mx-1 hidden data-[orientation=vertical]:h-5 sm:block"
+        />
+        <UserMenu />
       </div>
     </header>
   );

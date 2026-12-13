@@ -1,106 +1,97 @@
 "use client";
 
-import * as React from "react";
 import Image from "next/image";
-import { Bolt, ChevronLeft, LucideIcon } from "lucide-react";
-
+import Link from "next/link";
+import { ChevronLeft, Settings } from "lucide-react";
 import {
   Sidebar,
   SidebarContent,
   SidebarFooter,
+  SidebarGroupLabel,
   SidebarHeader,
   SidebarMenuButton,
   SidebarRail,
+  useSidebar,
 } from "@/components/ui/sidebar";
-
+import { useAuthSession } from "@/lib/auth/session-storage";
 import { NavMain } from "./nav-main";
 import { NavOthers } from "./nav-others";
-import { NavTool } from "./nav-tool";
-
-import { SidebarNavigation } from "./sidebar-types";
-import { useRouter } from "next/navigation";
-import { useAuthSession } from "@/lib/auth/session-storage";
-
-type AppSidebarProps = React.ComponentProps<typeof Sidebar> & {
-  navigation: SidebarNavigation;
-  headerSlot?: "back-button" | "tool-navigation";
-  footerItems?: {
-    title: string;
-    url: string;
-    icon?: LucideIcon;
-  }[];
-};
+import type { SidebarNavigation } from "./sidebar-types";
 
 export function AppSidebar({
   navigation,
-  headerSlot = "tool-navigation",
-  footerItems = [
-    {
-      title: "Configurações",
-      url: "/settings/general",
-      icon: Bolt,
-    },
-  ],
-  ...props
-}: AppSidebarProps) {
-  const router = useRouter();
+  settings = false,
+}: {
+  navigation: SidebarNavigation;
+  settings?: boolean;
+}) {
+  const { setOpenMobile } = useSidebar();
   const session = useAuthSession();
 
   return (
     <Sidebar
       collapsible="icon"
-      className="border-r border-sidebar-border bg-sidebar pt-16 text-sidebar-foreground"
-      {...props}
+      className="z-30 border-sidebar-border bg-sidebar text-sidebar-foreground"
     >
-      <SidebarHeader className="gap-4 border-b border-sidebar-border px-4 py-5 group-data-[collapsible=icon]:p-2">
+      <SidebarHeader className="shrink-0 gap-3 px-4 pt-7 pb-4 group-data-[collapsible=icon]:hidden">
         <Image
           src="/casco/logo-branco.png"
           width={246}
           height={51}
           alt="Grupo Casco"
-          className="my-2 ml-2 h-auto w-40 group-data-[collapsible=icon]:hidden"
+          className="ml-2 h-auto w-[9.5rem]"
           unoptimized
         />
-        {headerSlot == "tool-navigation" && <NavTool />}
-        {headerSlot == "back-button" && (
-          <SidebarMenuButton
-            size="lg"
-            className="cursor-pointer"
-            onClick={() => router.back()}
-          >
-            <div className="flex items-center gap-2">
-              <div className="text-sidebar-foreground size-8 rounded-full border flex items-center justify-center">
-                <ChevronLeft className="size-5" />
-              </div>
-              <div className="flex flex-col text-left leading-tight">
-                <span className="font-semibold text-sidebar-foreground">
-                  Voltar
-                </span>
-              </div>
-            </div>
-          </SidebarMenuButton>
-        )}
       </SidebarHeader>
-
-      <SidebarContent>
-        <div className="flex h-full flex-col justify-between">
-          <div className="pt-3">
-            <NavMain
-              items={navigation.navMain}
-              settings={navigation.settings}
-              action={navigation.action}
-            />
+      <SidebarContent className="gap-2 pt-2 group-data-[collapsible=icon]:overflow-y-auto group-data-[collapsible=icon]:pt-4">
+        {settings && (
+          <div className="px-3">
+            <SidebarMenuButton
+              asChild
+              tooltip="Voltar para escopos"
+              className="h-10 gap-3 px-3"
+            >
+              <Link
+                href="/scope/list"
+                aria-label="Voltar para escopos"
+                onNavigate={() => setOpenMobile(false)}
+              >
+                <ChevronLeft />
+                <span className="group-data-[collapsible=icon]:hidden">
+                  Voltar para escopos
+                </span>
+              </Link>
+            </SidebarMenuButton>
           </div>
-        </div>
+        )}
+        <nav aria-label={settings ? "Configurações" : "Principal"}>
+          <SidebarGroupLabel className="mb-2 px-6 text-xs font-semibold tracking-wider uppercase text-sidebar-foreground/60 group-data-[collapsible=icon]:hidden">
+            {settings ? "Configurações" : "Principal"}
+          </SidebarGroupLabel>
+          <NavMain
+            items={navigation.navMain}
+            settings={navigation.settings}
+            action={navigation.action}
+          />
+        </nav>
       </SidebarContent>
-
-      {session?.user.role === "admin" && (
-        <SidebarFooter className="border-t border-sidebar-border">
-          <NavOthers items={footerItems} />
+      {!settings && session?.user.role === "admin" && (
+        <SidebarFooter className="shrink-0 border-t border-sidebar-border px-0 py-3">
+          <NavOthers
+            items={[
+              {
+                title: "Configurações",
+                url: "/settings/general",
+                icon: Settings,
+              },
+            ]}
+          />
         </SidebarFooter>
       )}
-
-      <SidebarRail />
+      <SidebarRail
+        aria-label="Alternar menu lateral"
+        title="Alternar menu lateral"
+      />
     </Sidebar>
   );
 }

@@ -1,172 +1,98 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
-import { RotateCw } from "lucide-react";
-import { scopeApi } from "@/lib/api/services/scopes";
-import { useClient, useClientScopes } from "@/lib/api/hooks/use-clients-api";
-
-import { Card } from "@/components/ui/card";
+import { useRouter } from "next/navigation";
+import { ArrowLeft, FileText, Plus } from "lucide-react";
+import { useClient } from "@/lib/api/hooks/use-clients-api";
+import { useAuthSession } from "@/lib/auth/session-storage";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from "@/components/ui/table";
-import { Separator } from "@/components/ui/separator";
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from "@/components/ui/dialog";
-import { toast } from "@/components/ui/toast";
-import { formatCNPJ } from "@/utils/format";
+import { cnpj, formatDay, localDay } from "@/components/scope/directory/model";
 
-function formatISO(iso: string) {
-    try {
-        return new Date(iso).toLocaleString("pt-BR");
-    } catch {
-        return iso;
-    }
-}
-
-export default function ClientScopes({ clientId }: { clientId: string }) {
-
-    const { data, error, isLoading, mutate } = useClientScopes(clientId, {
-        limit: 500,
-        offset: 0,
-    });
-
-    const { data: clientData } = useClient(clientId);
-    const [scopeToDelete, setScopeToDelete] = useState<{
-        id: string;
-        razaoSocial: string;
-    } | null>(null);
-    const [deleting, setDeleting] = useState(false);
-
-    const items = data?.items ?? [];
-
-    async function handleDeleteScope() {
-        if (!scopeToDelete) return;
-
-        try {
-            setDeleting(true);
-            await scopeApi.deleteScope(scopeToDelete.id);
-            await mutate();
-            setScopeToDelete(null);
-            toast.success("Escopo excluído com sucesso.");
-        } catch {
-            toast.error("Falha ao excluir escopo.");
-        } finally {
-            setDeleting(false);
-        }
-    }
-
+export default function ClientDetail({ clientId }: { clientId: string }) {
+  const router = useRouter();
+  const user = useAuthSession()?.user;
+  const { data: client, isLoading, error, mutate } = useClient(clientId);
+  if (error)
     return (
-        <div className="grid gap-4">
-            <Card className="rounded-2xl border bg-card p-4 shadow-sm">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                        <div className="text-lg font-semibold tracking-tight">
-                            Escopos • {clientData?.razao_social ?? clientId}
-                        </div>
-                        <div className="text-sm text-muted-foreground">
-                            {clientData?.cnpj ? `CNPJ: ${formatCNPJ(clientData.cnpj)}` : ""}
-                        </div>
-                    </div>
-                </div>
-
-                <Separator className="my-4" />
-
-                {isLoading ? (
-                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                        <RotateCw className="h-4 w-4 animate-spin" /> Carregando...
-                    </div>
-                ) : error ? (
-                    <div className="text-sm text-destructive">
-                        Falha ao carregar escopos.
-                    </div>
-                ) : (
-                    <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead>Status</TableHead>
-                                <TableHead>Atualizado</TableHead>
-                                <TableHead className="text-right">Ações</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {items.length === 0 ? (
-                                <TableRow>
-                                    <TableCell colSpan={5} className="text-sm text-muted-foreground">
-                                        Nenhum escopo encontrado.
-                                    </TableCell>
-                                </TableRow>
-                            ) : (
-                                items.map((r) => (
-                                    <TableRow key={r.id}>
-                                        <TableCell>
-                                            <Badge variant={r.status === "draft" ? "secondary" : "default"}>
-                                                {r.status === "draft"
-                                                    ? "Rascunho"
-                                                    : r.status === "published"
-                                                        ? "Publicado"
-                                                        : "Inativo"}
-                                            </Badge>
-                                        </TableCell>
-                                        <TableCell>{formatISO(r.updated_at ?? '')}</TableCell>
-                                        <TableCell className="space-x-2 text-right">
-                                            <Button asChild variant="secondary" className="rounded-xl">
-                                                <Link href={`/scope/view/${r.id}`}>Visualizar</Link>
-                                            </Button>
-                                        </TableCell>
-                                    </TableRow>
-                                ))
-                            )}
-                        </TableBody>
-                    </Table>
-                )}
-            </Card>
-
-            <Dialog
-                open={Boolean(scopeToDelete)}
-                onOpenChange={(open) => {
-                    if (!open) setScopeToDelete(null);
-                }}
-            >
-                <DialogContent>
-                    <DialogHeader>
-                        <DialogTitle>Excluir escopo</DialogTitle>
-                        <DialogDescription>
-                            Tem certeza que deseja excluir o escopo
-                            {scopeToDelete ? ` "${scopeToDelete.razaoSocial}"` : ""}? Essa ação não poderá ser desfeita.
-                        </DialogDescription>
-                    </DialogHeader>
-                    <DialogFooter>
-                        <Button
-                            variant="outline"
-                            onClick={() => setScopeToDelete(null)}
-                            disabled={deleting}
-                        >
-                            Cancelar
-                        </Button>
-                        <Button
-                            variant="destructive"
-                            onClick={handleDeleteScope}
-                            disabled={deleting}
-                        >
-                            {deleting ? "Excluindo..." : "Confirmar exclusão"}
-                        </Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
-        </div>
+      <div className="grid gap-3 p-6" role="alert">
+        Não foi possível abrir este cadastro.
+        <Button variant="outline" onClick={() => void mutate()}>
+          Tentar novamente
+        </Button>
+      </div>
     );
+  if (isLoading || !client) return <p className="p-6">Carregando cliente…</p>;
+  const edit = user?.role === "admin" || user?.role === "comercial";
+  const fields = [
+    ["CNPJ", cnpj(client.cnpj)],
+    ["Situação", client.ativo ? "Ativo" : "Inativo"],
+    ["Inscrição estadual", client.inscricao_estadual],
+    ["Inscrição municipal", client.inscricao_municipal],
+    ["Regime tributário", client.regime_tributacao],
+    ["CNAE principal", client.cnae_principal],
+    ["Endereço do escritório", client.endereco_completo_escritorio],
+    ["Atualizado em", formatDay(localDay(client.updated_at))],
+  ];
+  return (
+    <div className="grid min-w-0 gap-5 bg-muted/30 p-4 md:p-8">
+      <div>
+        <Button
+          variant="ghost"
+          onClick={() =>
+            window.history.length > 1
+              ? router.back()
+              : router.push("/scope/clients")
+          }
+        >
+          <ArrowLeft />
+          Voltar
+        </Button>
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border bg-card p-6">
+        <div className="min-w-0 flex-1 basis-72 wrap-anywhere">
+          <h1 className="font-heading text-2xl font-bold">
+            {client.razao_social}
+          </h1>
+          {client.nome_resumido?.trim() && (
+            <p className="mt-1 text-muted-foreground">{client.nome_resumido}</p>
+          )}
+        </div>
+        {client.scope_id ? (
+          <Button asChild>
+            <Link href={"/scope/view/" + client.scope_id}>
+              <FileText />
+              Ver escopo
+            </Link>
+          </Button>
+        ) : client.has_scope === false ? (
+          <div className="flex items-center gap-3">
+            <span className="text-sm text-muted-foreground">Sem escopo</span>
+            {edit && (
+              <Button asChild>
+                <Link href={"/scope/new?clientId=" + client.id}>
+                  <Plus />
+                  Criar escopo
+                </Link>
+              </Button>
+            )}
+          </div>
+        ) : (
+          <span className="text-sm text-muted-foreground">
+            Escopo com acesso restrito
+          </span>
+        )}
+      </div>
+      <section className="rounded-2xl border bg-card p-6">
+        <h2 className="font-heading text-lg font-semibold">Dados do cliente</h2>
+        <dl className="mt-4 grid gap-5 sm:grid-cols-2">
+          {fields.map(([label, text]) => (
+            <div key={label}>
+              <dt className="text-sm text-muted-foreground">{label}</dt>
+              <dd className="mt-1 font-medium wrap-anywhere">{text || "—"}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+    </div>
+  );
 }

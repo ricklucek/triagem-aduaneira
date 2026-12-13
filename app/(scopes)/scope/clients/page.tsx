@@ -1,16 +1,5 @@
-"use client";
+import Directory from "@/components/scope/directory/directory";
 
-import { useRouter } from "next/navigation";
-import ClientsPage from "@/components/layout/scopes/listClient";
-
-export default function DashboardPage() {
-  const router = useRouter();
-
-  return (
-    <main className="w-full min-w-0">
-      <ClientsPage
-        onOpenScope={(scopeId) => router.push(`/scope/view/${scopeId}`)}
-      />
-    </main>
-  );
+export default function DirectoryPage() {
+  return <Directory area="clients" />;
 }
