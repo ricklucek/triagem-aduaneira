@@ -4,6 +4,25 @@ import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
+  ArrowDownLeft,
+  ArrowUpRight,
+  BadgeCheck,
+  Barcode,
+  BookUser,
+  BriefcaseBusiness,
+  Building2,
+  ClipboardCheck,
+  FileBadge,
+  Globe2,
+  Handshake,
+  Landmark,
+  Paperclip,
+  ReceiptText,
+  Truck,
+  UsersRound,
+  WalletCards,
+  Warehouse,
+  type LucideIcon,
   CheckCircle2,
   Download,
   Eye,
@@ -188,38 +207,50 @@ const urfLocationList = (v?: Array<string | null> | null) =>
         )
         .join(", ");
 
-const HiredBadge = ({
-  value,
-}: {
-  value: "SIM" | "NAO" | "CASO_A_CASO" | undefined;
-}) => {
-  if (value == "SIM") {
-    return (
-      <Badge className="bg-emerald-600 hover:bg-emerald-600">
-        <CheckCircle2 className="mr-1 h-3.5 w-3.5" />
-        Contrata
-      </Badge>
-    );
-  } else if (value == "NAO") {
-    return (
-      <Badge className="bg-red-600 hover:bg-red-600">
-        <X className="mr-1 h-3.5 w-3.5" />
-        Não Contrata
-      </Badge>
-    );
-  } else if (value == "CASO_A_CASO") {
-    return (
-      <Badge className="bg-yellow-500 hover:bg-yellow-500">
-        <Info className="mr-1 h-3.5 w-3.5" />
-        Caso a Caso
-      </Badge>
-    );
-  }
-
-  return;
+const answers = {
+  SIM: {
+    label: "Sim",
+    dot: "bg-emerald-600 dark:bg-emerald-400",
+    badge:
+      "bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-100",
+    icon: CheckCircle2,
+    service: "Contrata",
+    exportLabel: "Contratado",
+  },
+  NAO: {
+    label: "Não",
+    dot: "bg-red-600 dark:bg-red-400",
+    badge: "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-100",
+    icon: X,
+    service: "Não contrata",
+    exportLabel: "Não contratado",
+  },
+  CASO_A_CASO: {
+    label: "Caso a caso",
+    dot: "bg-yellow-500 dark:bg-yellow-400",
+    badge:
+      "bg-yellow-100 text-yellow-900 dark:bg-yellow-900 dark:text-yellow-100",
+    icon: Info,
+    service: "Caso a caso",
+    exportLabel: "Caso a caso",
+  },
 };
 
+function answerOf(value?: string | null) {
+  switch (value?.trim().toUpperCase()) {
+    case "SIM":
+      return answers.SIM;
+    case "NÃO":
+    case "NAO":
+      return answers.NAO;
+    case "CASO A CASO":
+    case "CASO_A_CASO":
+      return answers.CASO_A_CASO;
+  }
+}
+
 function Field({
+  choice = false,
   label,
   value,
   previewChars = 180,
@@ -227,6 +258,7 @@ function Field({
 }: {
   label: string;
   value: React.ReactNode | null;
+  choice?: boolean;
   previewChars?: number;
   exportValue?: string | null;
 }) {
@@ -236,6 +268,7 @@ function Field({
 
   const isPlainText = typeof value === "string" || typeof value === "number";
   const rawText = isPlainText ? String(value) : null;
+  const answer = choice ? answerOf(rawText) : undefined;
   const shouldCollapse = Boolean(rawText && rawText.length > previewChars);
   const visibleText =
     shouldCollapse && !expanded
@@ -247,10 +280,16 @@ function Field({
       data-export-field
       data-export-label={label}
       data-export-value={exportValue ?? rawText ?? undefined}
-      className="min-w-0 break-inside-avoid py-1"
+      className="min-w-0 break-inside-avoid rounded-xl bg-zinc-100 px-3.5 py-3 dark:bg-white/[0.06] print:bg-transparent print:p-1"
     >
       {label ? (
-        <p className="mb-1 text-xs font-medium text-muted-foreground">
+        <p className="mb-1 flex items-center gap-2 text-xs font-medium text-muted-foreground">
+          {answer && (
+            <span
+              aria-hidden="true"
+              className={`size-2 shrink-0 rounded-full [print-color-adjust:exact] ${answer.dot}`}
+            />
+          )}
           {label}
         </p>
       ) : null}
@@ -261,14 +300,8 @@ function Field({
             <span className="print:hidden">{visibleText}</span>
             <span className="hidden print:inline">{rawText}</span>
           </>
-        ) : rawText === "SIM" ? (
-          <span className="text-emerald-700 dark:text-emerald-300">Sim</span>
-        ) : rawText === "NAO" ? (
-          "Não"
-        ) : rawText === "CASO_A_CASO" ? (
-          "Caso a caso"
         ) : (
-          value
+          (answer?.label ?? value)
         )}
       </div>
 
@@ -352,7 +385,7 @@ function ThirdPartyFreightProvidersView({
   return (
     <div className="grid gap-3 col-span-full">
       {providers.map((provider, index) => (
-        <Card key={index} className="gap-3 border-border bg-muted/20 p-4">
+        <Card key={index} className="gap-3 border-0 p-0 shadow-none">
           <div>
             <p className="text-sm font-semibold">
               Prestador {index + 1}
@@ -415,40 +448,47 @@ function TitleField({
       data-export-value={
         exportValue ?? (typeof value === "string" ? value : undefined)
       }
-      className="col-span-full flex min-w-0 flex-col gap-2"
+      className="col-span-full min-w-0 not-first:pt-2"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
         <p className="text-sm font-semibold">{label}</p>
         <div className="text-sm font-medium wrap-break-word whitespace-pre-line text-wrap">
           {value}
         </div>
       </div>
-      <Separator />
     </div>
   );
 }
 
 function Grid({ children }: { children: React.ReactNode }) {
   return (
-    <div className="grid min-w-0 grid-cols-1 gap-x-6 gap-y-3 @md/section:grid-cols-2">
+    <div className="grid min-w-0 grid-cols-1 gap-3 @md/section:grid-cols-2">
       {children}
     </div>
   );
 }
 
 function ViewCard({
+  icon: Icon,
   title,
   children,
 }: {
+  icon: LucideIcon;
   title: string;
   children: React.ReactNode;
 }) {
   return (
     <Card
       data-export-section={title}
-      className="@container/section min-w-0 gap-0 rounded-2xl px-5 py-0 shadow-xs"
+      className="@container/section min-w-0 gap-0 rounded-2xl border-0 px-4 py-0 shadow-none @lg:px-5"
     >
-      <h2 className="border-b py-4 text-base font-semibold">{title}</h2>
+      <h2 className="flex items-center gap-2.5 pt-5 text-base font-semibold">
+        <Icon
+          aria-hidden="true"
+          className="size-5 shrink-0 text-casco-red dark:text-red-300"
+        />
+        {title}
+      </h2>
       <div className="grid min-w-0 grid-cols-1 gap-4 py-4">{children}</div>
     </Card>
   );
@@ -472,17 +512,18 @@ function NcmView({
   const registeredNcms = (ncms ?? []).filter((ncm) => ncm.codigo);
 
   return (
-    <ViewCard title={title}>
+    <ViewCard icon={Barcode} title={title}>
       {registeredNcms.length ? (
         <div className="grid gap-3">
           {registeredNcms.map((ncm, index) => (
-            <Card key={index} className="gap-3 bg-muted/20 p-3">
+            <Card key={index} className="gap-3 border-0 p-0 shadow-none">
               <Grid>
                 <Field
                   label={index === 0 ? "NCM principal" : `NCM ${index + 1}`}
                   value={text(ncm.codigo)}
                 />
                 <Field
+                  choice
                   label="Possui benefício"
                   value={text(ncm.possuiBeneficio)}
                 />
@@ -550,7 +591,7 @@ function FederalTaxItem({
   if (!tax) return null;
 
   return (
-    <Card className="gap-3 p-3">
+    <Card className="gap-2 border-0 p-0 shadow-none">
       <h6 className="text-sm font-semibold">{title}</h6>
       <TaxRegimeStatus
         regime={tax.regime}
@@ -670,25 +711,28 @@ function ServiceBlock({
 }: {
   title: string;
   enabled?: boolean | null;
-  mode?: "SIM" | "NAO" | "CASO_A_CASO" | undefined;
+  mode?: keyof typeof answers;
   children: React.ReactNode;
 }) {
   if (!enabled) return null;
+  const answer = answerOf(mode);
+  const Icon = answer?.icon;
 
   return (
     <>
       <TitleField
         label={title}
-        value={<HiredBadge value={mode} />}
-        exportValue={
-          mode === "SIM"
-            ? "Contratado"
-            : mode === "NAO"
-              ? "Não contratado"
-              : mode === "CASO_A_CASO"
-                ? "Caso a caso"
-                : "Habilitado"
+        value={
+          answer && Icon ? (
+            <Badge className={answer.badge}>
+              <Icon aria-hidden="true" />
+              {answer.service}
+            </Badge>
+          ) : (
+            <Badge variant="secondary">Habilitado</Badge>
+          )
         }
+        exportValue={answer?.exportLabel ?? "Habilitado"}
       />
       {children}
     </>
@@ -759,7 +803,7 @@ function PrepostoCatalogDetails({ service }: { service: PrepostoService }) {
                 ]
                   .filter(Boolean)
                   .join(" - ")}
-                className="gap-2 border-border bg-muted/20 p-3"
+                className="gap-2 border-0 bg-zinc-100 p-3 shadow-none dark:bg-white/[0.06]"
               >
                 <p className="text-sm font-semibold">{credential.nome}</p>
                 <p className="text-xs text-muted-foreground">
@@ -843,7 +887,7 @@ function InsuranceServiceView({
         enabled={service.habilitado}
         mode={service.modalidade ?? undefined}
       >
-        <Field label="Modalidade" value={text(service.modalidade)} />
+        <Field choice label="Modalidade" value={text(service.modalidade)} />
         <Field label="Valor mínimo" value={currency(service.valorMinimo)} />
         <Field
           label="% sobre frete + mercadoria (CFR/CPT)"
@@ -881,8 +925,9 @@ function InternationalFreightServiceView({
         enabled={service.habilitado}
         mode={service.modalidade ?? undefined}
       >
-        <Field label="Modalidade" value={text(service.modalidade)} />
+        <Field choice label="Modalidade" value={text(service.modalidade)} />
         <Field
+          choice
           label="Responsável pela contratação"
           value={freightResponsibleLabel(service.responsavelFrete)}
         />
@@ -920,7 +965,7 @@ function RoadFreightServiceView({
         enabled={service.habilitado}
         mode={service.modalidade ?? undefined}
       >
-        <Field label="Modalidade" value={text(service.modalidade)} />
+        <Field choice label="Modalidade" value={text(service.modalidade)} />
         <HighlightField
           label="Observação geral"
           value={text(service.observacaoGeral)}
@@ -990,6 +1035,7 @@ function ImportCustomsServicesView({
       >
         <PrepostoCatalogDetails service={services.preposto} />
         <Field
+          choice
           label="Incluso no desembaraço CASCO"
           value={text(services.preposto?.inclusoNoDesembaracoCasco)}
         />
@@ -1019,6 +1065,7 @@ function ImportCustomsServicesView({
         mode={services.emissaoLiLpco?.modalidade ?? undefined}
       >
         <Field
+          choice
           label="Modalidade"
           value={text(services.emissaoLiLpco?.modalidade)}
         />
@@ -1035,6 +1082,7 @@ function ImportCustomsServicesView({
         mode={services.cadastroCatalogoProdutos?.modalidade ?? undefined}
       >
         <Field
+          choice
           label="Modalidade"
           value={text(services.cadastroCatalogoProdutos?.modalidade)}
         />
@@ -1054,6 +1102,7 @@ function ImportCustomsServicesView({
         mode={services.emissaoNfe?.modalidade ?? undefined}
       >
         <Field
+          choice
           label="Modalidade"
           value={text(services.emissaoNfe?.modalidade)}
         />
@@ -1138,6 +1187,7 @@ function ExportCustomsServicesView({
       >
         <PrepostoCatalogDetails service={services.preposto} />
         <Field
+          choice
           label="Incluso no desembaraço CASCO"
           value={text(services.preposto?.inclusoNoDesembaracoCasco)}
         />
@@ -1165,6 +1215,7 @@ function ExportCustomsServicesView({
         mode={services.certificadoOrigem?.modalidade ?? undefined}
       >
         <Field
+          choice
           label="Modalidade"
           value={text(services.certificadoOrigem?.modalidade)}
         />
@@ -1184,6 +1235,7 @@ function ExportCustomsServicesView({
         mode={services.certificadoFitossanitario?.modalidade ?? undefined}
       >
         <Field
+          choice
           label="Modalidade"
           value={text(services.certificadoFitossanitario?.modalidade)}
         />
@@ -1287,10 +1339,14 @@ function ScopeDetails({
       }
     >
       {showImport ? (
-        <ViewCard title="Importação">{importContent}</ViewCard>
+        <ViewCard icon={ArrowDownLeft} title="Importação">
+          {importContent}
+        </ViewCard>
       ) : null}
       {showExport ? (
-        <ViewCard title="Exportação">{exportContent}</ViewCard>
+        <ViewCard icon={ArrowUpRight} title="Exportação">
+          {exportContent}
+        </ViewCard>
       ) : null}
       {!showImport && !showExport ? (
         <EmptyState>Nenhuma operação cadastrada.</EmptyState>
@@ -1301,19 +1357,21 @@ function ScopeDetails({
   const tabs = [
     {
       id: "dados-cliente",
-      label: "Contatos",
+      icon: BookUser,
+      label: "Dados do cliente",
       content: (
-        <ViewCard title="Contatos">
+        <ViewCard icon={BookUser} title="Contatos">
           <ContactList contacts={contacts} />
         </ViewCard>
       ),
     },
     {
       id: "sobre-empresa",
+      icon: Building2,
       label: "Sobre a empresa",
       content: (
         <div className="grid gap-4">
-          <ViewCard title="Atividade principal">
+          <ViewCard icon={Warehouse} title="Atividade principal">
             <HighlightField
               label="Descrição da atividade"
               value={text(scope.geral?.descricao)}
@@ -1323,7 +1381,7 @@ function ScopeDetails({
             ) : null}
           </ViewCard>
 
-          <ViewCard title="Dados cadastrais">
+          <ViewCard icon={Building2} title="Dados cadastrais">
             <Grid>
               <Field label="Razão social" value={company.name} />
               <Field label="Nome resumido" value={company.alias} />
@@ -1368,13 +1426,14 @@ function ScopeDetails({
           </ViewCard>
 
           {showImport && importacao ? (
-            <ViewCard title="Perfil da importação">
+            <ViewCard icon={ArrowDownLeft} title="Perfil da importação">
               <Grid>
                 <Field
                   label="Produtos importados"
                   value={text(importacao.produtosImportados)}
                 />
                 <Field
+                  choice
                   label="Vínculo com exportador"
                   value={text(importacao.vinculoComExportador)}
                 />
@@ -1421,7 +1480,7 @@ function ScopeDetails({
           ) : null}
 
           {showExport && exportacao ? (
-            <ViewCard title="Perfil da exportação">
+            <ViewCard icon={ArrowUpRight} title="Perfil da exportação">
               <Grid>
                 <Field
                   label="Produtos exportados"
@@ -1473,11 +1532,12 @@ function ScopeDetails({
     },
     {
       id: "tributos",
+      icon: ReceiptText,
       label: "Tributos",
       content: (
         <div className="grid gap-4">
           {!(showImport && importacao) && !(showExport && exportacao) && (
-            <ViewCard title="Tributos">
+            <ViewCard icon={ReceiptText} title="Tributos">
               <EmptyState>Nenhuma operação cadastrada.</EmptyState>
             </ViewCard>
           )}
@@ -1498,7 +1558,7 @@ function ScopeDetails({
           ) : null}
 
           {showImport && importacao ? (
-            <ViewCard title="Tributos da importação">
+            <ViewCard icon={ReceiptText} title="Tributos da importação">
               <FederalTaxesView
                 impostosFederais={importacao.impostosFederais}
               />
@@ -1537,7 +1597,10 @@ function ScopeDetails({
                       ),
                   )
                   .map(([destinacao, detalhe]) => (
-                    <Card key={destinacao} className="gap-3 p-3">
+                    <Card
+                      key={destinacao}
+                      className="gap-2 border-0 p-0 shadow-none"
+                    >
                       <h6 className="text-sm font-semibold">
                         {icmsDestinationLabel(destinacao)}
                       </h6>
@@ -1567,9 +1630,10 @@ function ScopeDetails({
     },
     {
       id: "comercial-casco",
-      label: "Equipe",
+      icon: BriefcaseBusiness,
+      label: "Comercial CASCO",
       content: (
-        <ViewCard title="Equipe responsável">
+        <ViewCard icon={UsersRound} title="Equipe responsável">
           <Grid>
             <Field label="Responsável comercial" value={manager} />
             <Field
@@ -1613,6 +1677,7 @@ function ScopeDetails({
     },
     {
       id: "assessoria-especial",
+      icon: Handshake,
       label: "Assessoria especial",
       content: operationCards(
         <div className="grid gap-4">
@@ -1643,6 +1708,7 @@ function ScopeDetails({
     },
     {
       id: "seguro-internacional",
+      icon: BadgeCheck,
       label: "Seguro internacional",
       content: operationCards(
         <InsuranceServiceView
@@ -1657,6 +1723,7 @@ function ScopeDetails({
     },
     {
       id: "frete-internacional",
+      icon: Globe2,
       label: "Frete internacional",
       content: operationCards(
         <InternationalFreightServiceView
@@ -1671,10 +1738,11 @@ function ScopeDetails({
     },
     {
       id: "despacho-aduaneiro",
+      icon: FileBadge,
       label: "Despacho aduaneiro",
       content: (
         <div className="grid gap-4">
-          <ViewCard title="Analistas de despacho aduaneiro">
+          <ViewCard icon={UsersRound} title="Analistas de despacho aduaneiro">
             <Grid>
               {showImport && importacao ? (
                 <Field
@@ -1692,17 +1760,20 @@ function ScopeDetails({
           </ViewCard>
 
           {showImport && importacao ? (
-            <ViewCard title="Exigências da importação">
+            <ViewCard icon={ClipboardCheck} title="Exigências da importação">
               <Grid>
                 <Field
+                  choice
                   label="Necessidade de DTA"
                   value={text(importacao.necessidadeDta)}
                 />
                 <Field
+                  choice
                   label="Necessidade de DTC"
                   value={text(importacao.necessidadeDtc)}
                 />
                 <Field
+                  choice
                   label="Necessidade de LI/LPCO"
                   value={text(importacao.necessidadeLiLpco)}
                 />
@@ -1727,6 +1798,7 @@ function ScopeDetails({
     },
     {
       id: "frete-rodoviario",
+      icon: Truck,
       label: "Frete rodoviário",
       content: operationCards(
         <RoadFreightServiceView
@@ -1741,10 +1813,11 @@ function ScopeDetails({
     },
     {
       id: "financeiro",
+      icon: WalletCards,
       label: "Financeiro",
       content: (
         <div className="grid gap-4">
-          <ViewCard title="Informações financeiras da CASCO">
+          <ViewCard icon={Landmark} title="Informações financeiras da CASCO">
             <Grid>
               <Field
                 label="Salário mínimo vigente"
@@ -1757,7 +1830,7 @@ function ScopeDetails({
             </Grid>
           </ViewCard>
 
-          <ViewCard title="Devolução de saldo ao cliente">
+          <ViewCard icon={WalletCards} title="Devolução de saldo ao cliente">
             <Grid>
               <Field label="Preferência de pagamento" value={payment} />
               {payment === "Transferência" || !scope.financeiro.preferencia ? (
@@ -1789,7 +1862,15 @@ function ScopeDetails({
 
   return (
     <ScopeViewTabs
-      tabs={[...tabs, { id: "anexos", label: "Anexos", content: attachments }]}
+      tabs={[
+        ...tabs,
+        {
+          id: "anexos",
+          icon: Paperclip,
+          label: "Anexos",
+          content: attachments,
+        },
+      ]}
       counts={{ "dados-cliente": contacts.length, anexos: attachmentCount }}
       summary={
         <ScopeSummary

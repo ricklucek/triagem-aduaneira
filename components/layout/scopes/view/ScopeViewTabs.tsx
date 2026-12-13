@@ -2,42 +2,15 @@
 
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import {
-  BookUser,
-  BriefcaseBusiness,
-  Building2,
-  ChevronDown,
-  LayoutDashboard,
-  Paperclip,
-  ReceiptText,
-  WalletCards,
-  UsersRound,
-} from "lucide-react";
+import { ChevronDown, LayoutDashboard, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export type ScopeViewTab = {
   id: string;
   label: string;
+  icon: LucideIcon;
   content: React.ReactNode;
 };
-
-const services = [
-  "despacho-aduaneiro",
-  "assessoria-especial",
-  "frete-internacional",
-  "frete-rodoviario",
-  "seguro-internacional",
-];
-const menu = [
-  { id: "resumo", label: "Resumo", icon: LayoutDashboard },
-  { id: "sobre-empresa", label: "Empresa", icon: Building2 },
-  { id: "dados-cliente", label: "Contatos", icon: BookUser },
-  { id: "comercial-casco", label: "Equipe", icon: UsersRound },
-  { id: services[0], label: "Serviços", icon: BriefcaseBusiness },
-  { id: "tributos", label: "Tributos", icon: ReceiptText },
-  { id: "financeiro", label: "Financeiro", icon: WalletCards },
-  { id: "anexos", label: "Anexos", icon: Paperclip },
-];
 
 function useSectionUrl() {
   const pathname = usePathname();
@@ -79,13 +52,10 @@ export function ScopeViewTabs({
   const { href, requested } = useSectionUrl();
   const router = useRouter();
   const active = tabs.find((t) => t.id === requested)?.id ?? "resumo";
-  const section = services.includes(active) ? services[0] : active;
-  const categories = services
-    .map((id) => tabs.find((t) => t.id === id))
-    .filter((t) => t !== undefined);
-  const items = menu.filter(
-    (item) => item.id === "resumo" || tabs.some((t) => t.id === item.id),
-  );
+  const items = [
+    { id: "resumo", label: "Resumo", icon: LayoutDashboard },
+    ...tabs,
+  ];
 
   return (
     <div className="grid min-w-0 grid-cols-1 gap-5">
@@ -100,43 +70,39 @@ export function ScopeViewTabs({
             value={active}
             onChange={(e) => router.replace(href(e.target.value))}
           >
-            {items.map(({ id, label }) =>
-              id === services[0] ? (
-                <optgroup key={id} label="Serviços">
-                  {categories.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.label}
-                    </option>
-                  ))}
-                </optgroup>
-              ) : (
-                <option key={id} value={id}>
-                  {label}
-                  {counts[id] != null ? " (" + counts[id] + ")" : ""}
-                </option>
-              ),
-            )}
+            {items.map(({ id, label }) => (
+              <option key={id} value={id}>
+                {label}
+                {counts[id] != null ? " (" + counts[id] + ")" : ""}
+              </option>
+            ))}
           </select>
           <ChevronDown className="pointer-events-none absolute right-3 size-4" />
         </div>
-        <div className="hidden items-stretch gap-5 overflow-x-auto @4xl:flex @6xl:gap-7">
+        <div className="hidden grid-cols-[repeat(6,auto)] gap-x-1 gap-y-1 py-2 @4xl:grid @7xl:gap-x-2">
           {items.map(({ id, label, icon: Icon }) => (
             <Link
               key={id}
               replace
-              href={href(id === services[0] && section === id ? active : id)}
-              aria-current={id === section ? "page" : undefined}
+              href={href(id)}
+              aria-current={id === active ? "page" : undefined}
               className={cn(
-                "inline-flex h-13 shrink-0 items-center gap-2 border-b-2 text-sm font-medium transition-colors hover:text-foreground",
-                id === section
-                  ? "border-casco-red text-casco-red dark:text-red-300"
-                  : "border-transparent text-muted-foreground",
+                "flex min-h-10 items-center gap-1.5 rounded-lg px-1.5 py-2 text-[13px] font-medium transition-colors @5xl:px-2 @5xl:text-sm @7xl:gap-2 @7xl:px-3",
+                id === active
+                  ? "bg-casco-red/10 text-casco-red dark:bg-red-400/15 dark:text-red-300"
+                  : "text-muted-foreground hover:bg-muted hover:text-foreground",
               )}
             >
-              <Icon className="hidden size-4 @6xl:block" />
+              <Icon
+                aria-hidden="true"
+                className="hidden size-4 shrink-0 @min-[68rem]:block"
+              />
               {label}
               {counts[id] != null && (
-                <span className="rounded-md bg-muted px-1.5 py-0.5 text-xs tabular-nums">
+                <span
+                  className="rounded-md bg-muted px-1.5 py-0.5 text-xs tabular-nums"
+                  aria-hidden="true"
+                >
                   {counts[id]}
                 </span>
               )}
@@ -149,29 +115,6 @@ export function ScopeViewTabs({
           {summary}
         </section>
       )}
-      {section === services[0] && (
-        <nav
-          aria-label="Tipos de serviço"
-          className="hidden flex-wrap gap-2 @4xl:flex print:hidden!"
-        >
-          {categories.map((t) => (
-            <Link
-              key={t.id}
-              replace
-              href={href(t.id)}
-              aria-current={active === t.id ? "page" : undefined}
-              className={cn(
-                "rounded-lg border px-3 py-2 text-sm font-medium",
-                active === t.id
-                  ? "border-casco-red/30 bg-casco-red/5 text-casco-red dark:text-red-300"
-                  : "bg-card hover:bg-muted",
-              )}
-            >
-              {t.label}
-            </Link>
-          ))}
-        </nav>
-      )}
       {/* A exportação e a impressão leem todas as seções, inclusive as não selecionadas. */}
       {tabs.map((tab) => (
         <section
@@ -182,7 +125,7 @@ export function ScopeViewTabs({
             "min-w-0 grid-cols-1 gap-4",
             tab.id === active ? "grid" : "hidden",
             tab.id === "anexos"
-              ? "print:hidden rounded-2xl border bg-card p-4 @lg:p-6"
+              ? "print:hidden rounded-2xl bg-card p-4 @lg:p-6"
               : "print:block",
           )}
         >

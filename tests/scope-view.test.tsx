@@ -63,12 +63,18 @@ vi.mock("@/lib/api/hooks/use-scope-api", () => ({
             ],
             operacao: {
               tipos: ["IMPORTACAO"],
-              importacao: { analistaDA: ["a1"] },
+              importacao: {
+                analistaDA: ["a1"],
+                necessidadeDta: "SIM",
+                necessidadeDtc: "NAO",
+                produtosImportados: "SIM",
+              },
             },
             servicos: {
               importacao: {
                 freteInternacional: {
                   habilitado: true,
+                  modalidade: "CASO_A_CASO",
                   responsavelFrete: "TERCEIRO",
                   prestadoresTerceiros: [
                     { empresa: "Agente", senha: "valor-de-teste" },
@@ -135,11 +141,55 @@ describe("Consulta de escopos", () => {
     expect(history.getByText("Ana Lima")).toBeTruthy();
   });
 
+  it("oferece as mesmas seções diretamente no menu e no seletor, preservando o contexto da consulta", () => {
+    render(<ViewScope id="s1" />);
+    const nav = within(
+      screen.getByRole("navigation", { name: "Seções do escopo" }),
+    );
+    const links = nav.getAllByRole("link");
+    const options = nav.getAllByRole("option") as HTMLOptionElement[];
+    expect(links.map((l) => l.textContent?.replace(/\d+$/, ""))).toEqual([
+      "Resumo",
+      "Dados do cliente",
+      "Sobre a empresa",
+      "Tributos",
+      "Comercial CASCO",
+      "Assessoria especial",
+      "Seguro internacional",
+      "Frete internacional",
+      "Despacho aduaneiro",
+      "Frete rodoviário",
+      "Financeiro",
+      "Anexos",
+    ]);
+    expect(links.map((l) => l.getAttribute("href"))).toEqual(
+      options.map((o) => "/scope/view/s1?origem=lista&tab=" + o.value),
+    );
+  });
+
+  it("destaca respostas por opção sem alterar outros textos ou o conteúdo exportado", () => {
+    const { container } = render(<ViewScope id="s1" />);
+    const field = (label: string) =>
+      container.querySelector('[data-export-label="' + label + '"]')!;
+    expect(field("Necessidade de DTA").textContent).toContain("Sim");
+    expect(field("Necessidade de DTC").textContent).toContain("Não");
+    expect(field("Modalidade").textContent).toContain("Caso a caso");
+    expect(field("Produtos importados").textContent).toContain("SIM");
+    const data = collectScopeExportDocument(container, "Atlas", "");
+    const fields = data.tabs.flatMap((t) =>
+      t.sections.flatMap((s) => s.fields),
+    );
+    expect(fields).toContainEqual({
+      label: "Modalidade",
+      value: "CASO_A_CASO",
+    });
+  });
+
   it("preserva links de serviço e exporta as demais abas uma vez, sem a senha revelada", () => {
     state.query = "tab=frete-internacional";
     const { container } = render(<ViewScope id="s1" />);
     const menu = within(
-      screen.getByRole("navigation", { name: "Tipos de serviço" }),
+      screen.getByRole("navigation", { name: "Seções do escopo" }),
     );
     expect(
       menu

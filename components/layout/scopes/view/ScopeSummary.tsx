@@ -27,12 +27,15 @@ function SummaryCard({
   children: React.ReactNode;
 }) {
   return (
-    <section className="min-w-0 rounded-2xl border bg-card px-5 shadow-xs">
+    <section className="min-w-0 rounded-2xl bg-card px-5">
       <SectionLink
         id={to}
         className="group flex items-center gap-2.5 border-b py-4 text-sm font-semibold hover:text-action"
       >
-        <Icon className="size-[1.125rem] text-muted-foreground" />
+        <Icon
+          aria-hidden="true"
+          className="size-[1.125rem] text-casco-red dark:text-red-300"
+        />
         <h2>{title}</h2>
         <ArrowUpRight
           aria-hidden
@@ -46,7 +49,7 @@ function SummaryCard({
 
 function Detail({ label, value }: { label: string; value?: React.ReactNode }) {
   return (
-    <div className="min-w-0 space-y-1">
+    <div className="min-w-0 space-y-1 rounded-xl bg-zinc-100 px-3.5 py-3 dark:bg-white/[0.06]">
       <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
       <dd className="text-sm font-medium wrap-anywhere">
         {value || "Não informado"}
@@ -70,7 +73,11 @@ export function ContactList({
       </p>
     );
   return (
-    <ul className="divide-y">
+    <ul
+      className={
+        preview ? "grid gap-3 py-4" : "grid grid-cols-1 gap-3 @3xl:grid-cols-2"
+      }
+    >
       {contacts.map((c, i) => {
         const name = c.nome?.trim();
         const email = c.email?.trim();
@@ -80,11 +87,11 @@ export function ContactList({
           <li
             key={i}
             data-export-section={preview ? undefined : "Contato " + (i + 1)}
-            className="flex min-w-0 items-start gap-3 py-4"
+            className="flex min-w-0 items-start gap-3 rounded-xl bg-zinc-100 p-3.5 dark:bg-white/[0.06] print:bg-transparent"
           >
             <span
               aria-hidden
-              className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-muted-foreground"
+              className="flex size-9 shrink-0 items-center justify-center rounded-full bg-card text-xs font-semibold text-muted-foreground"
             >
               {name ? (
                 name
@@ -212,7 +219,7 @@ export function ScopeSummary({
                         </span>
                       ))}
                     </div>
-                    <dl className="grid gap-4 @xl:grid-cols-2">
+                    <dl className="grid gap-3 @xl:grid-cols-2">
                       {products && (
                         <div className="col-span-full">
                           <Detail
@@ -244,7 +251,7 @@ export function ScopeSummary({
           to="sobre-empresa"
           icon={Building2}
         >
-          <dl className="grid gap-4 py-5 @xl:grid-cols-2">
+          <dl className="grid gap-3 py-5 @xl:grid-cols-2">
             {scope.geral?.descricao && (
               <div className="col-span-full">
                 <Detail
