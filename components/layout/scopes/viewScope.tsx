@@ -32,9 +32,10 @@ import {
   FileText,
   Info,
   Loader2,
-  RotateCw,
   X,
 } from "lucide-react";
+import { PageLoading } from "@/components/scope/PageLoading";
+import { PageAction } from "@/components/ui/page-actions";
 import { ScopeAttachments } from "@/components/scope/ScopeAttachments";
 import { useScopeAttachments } from "@/lib/api/hooks/use-scope-attachments";
 
@@ -1931,20 +1932,11 @@ export default function ViewScope({ id }: { id: string }) {
     }
   }
 
-  if (loadingScope) {
-    return (
-      <Card className="p-4 text-sm text-muted-foreground">
-        <div className="flex items-center gap-2">
-          <RotateCw className="h-4 w-4 animate-spin" />
-          Carregando visualização...
-        </div>
-      </Card>
-    );
-  }
+  if (loadingScope) return <PageLoading label="Carregando visualização…" />;
 
   if (scopeError || !scopeResponse?.draft) {
     return (
-      <Card className="p-4">
+      <Card role="alert" className="m-6 flex-1 self-start items-center p-6">
         <p className="font-medium">Escopo não encontrado.</p>
         <Button className="mt-3" onClick={() => router.back()}>
           Voltar para escopos
@@ -1966,10 +1958,7 @@ export default function ViewScope({ id }: { id: string }) {
           >
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="rounded-lg text-foreground data-[state=open]:bg-muted"
+                <PageAction
                   aria-busy={Boolean(exporting)}
                   disabled={Boolean(exporting) || loadingPeople}
                 >
@@ -1983,7 +1972,7 @@ export default function ViewScope({ id }: { id: string }) {
                     aria-hidden="true"
                     className="size-3.5 text-muted-foreground"
                   />
-                </Button>
+                </PageAction>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-52">
                 <DropdownMenuLabel>Exportar escopo</DropdownMenuLabel>

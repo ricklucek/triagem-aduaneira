@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { House } from "lucide-react";
 import type { AuthUser } from "@/lib/api/types/auth-api";
 import {
@@ -16,12 +16,20 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { toast } from "@/components/ui/toast";
 
-export function HomePreference({ user }: { user: AuthUser }) {
+export function useHomePreference(user: AuthUser) {
   const [selected, setSelected] = useState(() => getBrowserHome(user).id);
+
+  useEffect(() => {
+    function refresh() {
+      setSelected(getBrowserHome(user).id);
+    }
+    window.addEventListener("casco:home-changed", refresh);
+    return () => window.removeEventListener("casco:home-changed", refresh);
+  }, [user]);
 
   function changeHome(id: string) {
     const saved = saveBrowserHome(user, id);
-    setSelected(saved.id);
+    window.dispatchEvent(new Event("casco:home-changed"));
     if (saved.id !== id) {
       toast.error("Não foi possível salvar a página inicial neste navegador.");
       return;
@@ -29,6 +37,11 @@ export function HomePreference({ user }: { user: AuthUser }) {
     toast.success(`Página inicial neste navegador: ${saved.label}.`);
   }
 
+  return { selected, changeHome, pages: homePages(user.role) };
+}
+
+export function HomePreference({ user }: { user: AuthUser }) {
+  const { selected, changeHome, pages } = useHomePreference(user);
   return (
     <>
       <DropdownMenuSeparator />
@@ -44,7 +57,7 @@ export function HomePreference({ user }: { user: AuthUser }) {
         value={selected}
         onValueChange={changeHome}
       >
-        {homePages(user.role).map((page) => (
+        {pages.map((page) => (
           <DropdownMenuRadioItem key={page.id} value={page.id}>
             {page.label}
           </DropdownMenuRadioItem>

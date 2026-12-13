@@ -201,7 +201,7 @@ export function ScopeSummary({
                       <span
                         className={
                           key === "IMPORTACAO"
-                            ? "rounded-lg bg-blue-500/10 p-2 text-blue-600 dark:text-blue-300"
+                            ? "rounded-lg bg-primary/10 p-2 text-primary"
                             : "rounded-lg bg-emerald-500/10 p-2 text-emerald-700 dark:text-emerald-300"
                         }
                       >

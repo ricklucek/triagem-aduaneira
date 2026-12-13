@@ -16,6 +16,7 @@ import {
 import { useAuthSession } from "@/lib/auth/session-storage";
 import { NavMain } from "./nav-main";
 import { NavOthers } from "./nav-others";
+import UserMenu from "@/components/user/userMenu";
 import type { SidebarNavigation } from "./sidebar-types";
 
 export function AppSidebar({
@@ -75,8 +76,8 @@ export function AppSidebar({
           />
         </nav>
       </SidebarContent>
-      {!settings && session?.user.role === "admin" && (
-        <SidebarFooter className="shrink-0 border-t border-sidebar-border px-0 py-3">
+      <SidebarFooter className="shrink-0 gap-1 border-t border-sidebar-border px-0 py-2">
+        {!settings && session?.user.role === "admin" && (
           <NavOthers
             items={[
               {
@@ -86,8 +87,9 @@ export function AppSidebar({
               },
             ]}
           />
-        </SidebarFooter>
-      )}
+        )}
+        <UserMenu />
+      </SidebarFooter>
       <SidebarRail
         aria-label="Alternar menu lateral"
         title="Alternar menu lateral"

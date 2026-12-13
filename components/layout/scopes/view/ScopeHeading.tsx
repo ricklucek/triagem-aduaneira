@@ -19,6 +19,11 @@ import { useAuthSession } from "@/lib/auth/session-storage";
 import { useScopeVersions } from "@/lib/api/hooks/use-scope-api";
 import type { ScopeDetailResponse } from "@/lib/api/types/scope-api";
 import type { ScopeResponsible } from "@/lib/api/types/scope-metadata";
+import {
+  PageActions,
+  PageAction,
+  ActionDivider,
+} from "@/components/ui/page-actions";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -210,21 +215,15 @@ export function ScopeHeading({
             </div>
           </div>
         </div>
-        <div
-          role="group"
-          aria-label="Ações do escopo"
-          className="col-start-2 row-start-1 inline-flex items-center justify-self-end rounded-xl border bg-card p-1 @3xl:col-start-3 print:hidden"
+        <PageActions
+          label="Ações do escopo"
+          className="col-start-2 row-start-1 justify-self-end @3xl:col-start-3"
         >
           {children}
           {editable && (
             <>
-              <span className="mx-1 h-4 w-px bg-border" aria-hidden="true" />
-              <Button
-                asChild
-                variant="ghost"
-                size="sm"
-                className="rounded-lg text-casco-red hover:bg-casco-red/10 hover:text-casco-red dark:text-red-300 dark:hover:text-red-200"
-              >
+              <ActionDivider />
+              <PageAction asChild primary>
                 <Link
                   href={"/scope/" + record.id + "?step=SOBRE_EMPRESA"}
                   aria-label="Editar escopo"
@@ -232,10 +231,10 @@ export function ScopeHeading({
                   <Pencil />
                   Editar
                 </Link>
-              </Button>
+              </PageAction>
             </>
           )}
-        </div>
+        </PageActions>
       </div>
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-muted-foreground">
         <Publications record={record} people={people} />

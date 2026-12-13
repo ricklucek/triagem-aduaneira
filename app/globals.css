@@ -94,20 +94,20 @@
   --popover: #ffffff;
   --popover-foreground: #101313;
 
-  --primary: #08cfd3;
-  --primary-foreground: #031112;
+  --primary: var(--color-casco-red);
+  --primary-foreground: #fff;
 
-  --action: #d71920;
+  --action: var(--color-casco-red);
   --action-foreground: #ffffff;
 
   --secondary: #e8eeee;
   --secondary-foreground: #151919;
 
   --muted: #edf2f2;
-  --muted-foreground: #687373;
+  --muted-foreground: #60676d;
 
-  --accent: #dffafa;
-  --accent-foreground: #053f40;
+  --accent: #fbeaec;
+  --accent-foreground: #93181e;
 
   --destructive: #d85d4e;
   --destructive-foreground: #ffffff;
@@ -118,32 +118,32 @@
   --warning: #c7a900;
   --warning-foreground: #161300;
 
-  --info: #2f8edc;
+  --info: #555964;
   --info-foreground: #ffffff;
 
   --border: #d8e0e0;
   --input: #d8e0e0;
-  --ring: #08cfd3;
+  --ring: var(--primary);
 
   --map: #d9dfdf;
   --map-foreground: #445050;
-  --map-marker: #08cfd3;
+  --map-marker: var(--primary);
   --route: #687373;
 
-  --chart-1: #08cfd3;
+  --chart-1: var(--primary);
   --chart-2: #18b894;
   --chart-3: #c7a900;
   --chart-4: #d85d4e;
-  --chart-5: #2f8edc;
+  --chart-5: #757984;
 
   --sidebar: #ffffff;
   --sidebar-foreground: #101313;
-  --sidebar-primary: #08cfd3;
-  --sidebar-primary-foreground: #031112;
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
   --sidebar-accent: #edf2f2;
   --sidebar-accent-foreground: #101313;
   --sidebar-border: #d8e0e0;
-  --sidebar-ring: #08cfd3;
+  --sidebar-ring: var(--primary);
 }
 
 .dark {
@@ -156,11 +156,11 @@
   --popover: #171a1a;
   --popover-foreground: #f4f7f7;
 
-  --primary: #42f7f8;
-  --primary-foreground: #031112;
+  --primary: #ff888c;
+  --primary-foreground: #260609;
 
-  --action: #42f7f8;
-  --action-foreground: #031112;
+  --action: var(--primary);
+  --action-foreground: var(--primary-foreground);
 
   --secondary: #1f2323;
   --secondary-foreground: #e7eeee;
@@ -168,8 +168,8 @@
   --muted: #1a1d1d;
   --muted-foreground: #9aa3a3;
 
-  --accent: #143f40;
-  --accent-foreground: #42f7f8;
+  --accent: #422528;
+  --accent-foreground: #ffbfc2;
 
   --destructive: #d85d4e;
   --destructive-foreground: #ffffff;
@@ -180,32 +180,32 @@
   --warning: #d7c93d;
   --warning-foreground: #171500;
 
-  --info: #3a95dc;
+  --info: #6a6c77;
   --info-foreground: #ffffff;
 
   --border: #2a2d2d;
   --input: #202424;
-  --ring: #42f7f8;
+  --ring: var(--primary);
 
   --map: #202222;
   --map-foreground: #8a9292;
-  --map-marker: #42f7f8;
+  --map-marker: var(--primary);
   --route: #d9dddd;
 
-  --chart-1: #42f7f8;
+  --chart-1: var(--primary);
   --chart-2: #35d7b7;
   --chart-3: #d7c93d;
   --chart-4: #d85d4e;
-  --chart-5: #3a95dc;
+  --chart-5: #a7abb7;
 
   --sidebar: #050606;
   --sidebar-foreground: #f4f7f7;
-  --sidebar-primary: #42f7f8;
-  --sidebar-primary-foreground: #031112;
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
   --sidebar-accent: #171a1a;
   --sidebar-accent-foreground: #f4f7f7;
   --sidebar-border: #242828;
-  --sidebar-ring: #42f7f8;
+  --sidebar-ring: var(--primary);
 }
 
 /* Keep the Casco navigation palette independent of the content theme. */
@@ -245,6 +245,36 @@
 
   body {
     @apply bg-background text-foreground antialiased;
+  }
+
+  input[type="checkbox"]:not(.sr-only) {
+    @apply size-4 shrink-0 cursor-pointer appearance-none rounded-[5px] border border-muted-foreground/60 bg-card bg-center bg-no-repeat align-middle transition-colors;
+
+    &:hover:not(:disabled) {
+      @apply border-primary;
+    }
+    &:focus-visible {
+      @apply outline-2 outline-offset-2 outline-ring;
+    }
+    &:checked,
+    &:indeterminate {
+      @apply border-casco-red bg-casco-red;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round' d='m3 8 3 3 7-7'/%3E%3C/svg%3E");
+    }
+    &:indeterminate {
+      background-image: linear-gradient(white, white);
+      background-size: 60% 2px;
+    }
+    &:disabled {
+      @apply cursor-not-allowed opacity-50;
+    }
+    @media (forced-colors: active) {
+      appearance: auto;
+    }
+  }
+
+  input[type="radio"] {
+    @apply accent-casco-red;
   }
 
   ::selection {

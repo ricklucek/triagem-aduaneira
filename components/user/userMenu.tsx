@@ -1,104 +1,104 @@
-'use client';
+"use client";
 
-import { BadgeCheck, ChevronDown, Headset, LogOut } from "lucide-react";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "../ui/dropdown-menu";
-import { Avatar, AvatarFallback } from "../ui/avatar";
-import { Button } from "../ui/button";
+import {
+  BadgeCheck,
+  ChevronUp,
+  Headset,
+  LogOut,
+  UserRound,
+} from "lucide-react";
+import Link from "next/link";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { useSidebar } from "@/components/ui/sidebar";
 import { useCurrentUser } from "@/lib/api/hooks/use-auth";
 import { getIniciais } from "@/utils/functions";
-import Link from "next/link";
 import { HomePreference } from "./home-preference";
-import { clearAuthSession } from "@/lib/auth/session-storage";
+import { clearAuthSession, useAuthSession } from "@/lib/auth/session-storage";
 
-const UserMenu = () => {
+export default function UserMenu() {
+  const { setOpenMobile } = useSidebar();
+  const session = useAuthSession();
+  const { data } = useCurrentUser();
+  const user = data?.id === session?.user.id ? data : session?.user;
 
-    const { data } = useCurrentUser();
+  function logout() {
+    clearAuthSession();
+    window.location.replace("/login");
+  }
 
-    const handleLoggout = () => {
-        clearAuthSession();
-
-        window.location.replace("/login");
-    }
-
-    return (
-        <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-                <Button
-                    aria-label="Menu da conta"
-                    size="lg"
-                    variant="ghost"
-                    className="cursor-pointer gap-2 px-1! data-[state=open]:bg-muted"
-                >
-                    <Avatar className="size-8 rounded-full">
-                        <AvatarFallback className="bg-casco-red/10 font-semibold text-casco-red dark:bg-casco-red/25 dark:text-red-200">
-                            {getIniciais(data?.nome ?? '')}
-                        </AvatarFallback>
-                    </Avatar>
-                    <div className="hidden max-w-40 min-w-0 flex-col gap-0.5 text-left sm:flex">
-                        <span className="truncate font-semibold text-foreground">
-                            {data?.nome ?? ''}
-                        </span>
-                        <span className="truncate text-xs text-muted-foreground">{data?.setor ?? ''}</span>
-                    </div>
-                    <ChevronDown className="hidden size-4 text-muted-foreground sm:block" />
-                </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent
-                className="w-(--radix-dropdown-menu-trigger-width) min-w-56 rounded-lg"
-                side={'bottom'}
-                align="end"
-                sideOffset={4}
+  return (
+    <div className="px-3">
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button
+            type="button"
+            aria-label="Menu da conta"
+            title={user?.nome}
+            className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg p-2 text-left text-sm text-sidebar-foreground outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring data-[state=open]:bg-sidebar-accent group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
+          >
+            <Avatar className="size-8 border-white/15 bg-white/10">
+              <AvatarFallback className="bg-transparent text-white">
+                {user ? (
+                  getIniciais(user.nome)
+                ) : (
+                  <UserRound className="size-4" />
+                )}
+              </AvatarFallback>
+            </Avatar>
+            <span className="grid min-w-0 flex-1 group-data-[collapsible=icon]:hidden">
+              <span className="truncate font-medium">{user?.nome}</span>
+              <span className="truncate text-xs text-white/65">
+                {user?.setor || user?.role}
+              </span>
+            </span>
+            <ChevronUp className="size-4 shrink-0 text-white/60 group-data-[collapsible=icon]:hidden" />
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent
+          side="top"
+          align="start"
+          sideOffset={8}
+          collisionPadding={8}
+          className="w-72 max-w-[calc(100vw-1rem)] rounded-xl p-2"
+        >
+          <DropdownMenuLabel className="grid">
+            <span className="truncate">{user?.nome}</span>
+            <span className="truncate text-xs font-normal text-muted-foreground">
+              {user?.email}
+            </span>
+          </DropdownMenuLabel>
+          {user && <HomePreference key={user.id} user={user} />}
+          <DropdownMenuSeparator />
+          <DropdownMenuItem asChild>
+            <Link href="/scope/account" onNavigate={() => setOpenMobile(false)}>
+              <BadgeCheck /> Minha conta
+            </Link>
+          </DropdownMenuItem>
+          <DropdownMenuItem asChild>
+            <Link
+              href="/scope/account#suporte"
+              onNavigate={() => setOpenMobile(false)}
             >
-                <DropdownMenuLabel className="p-0 font-normal">
-                    <div className="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
-                        <Avatar className="h-8 w-8 rounded-lg">
-                            <AvatarFallback className="rounded-lg">
-                                {getIniciais(data?.nome ?? '')}
-                            </AvatarFallback>
-                        </Avatar>
-                        <div className="grid flex-1 text-left text-sm leading-tight text-popover-foreground">
-                            <span className="truncate font-medium">{data?.nome}</span>
-                            <span className="truncate text-xs">{data?.email}</span>
-                        </div>
-                    </div>
-                </DropdownMenuLabel>
-                {data && <HomePreference key={data.id} user={data} />}
-                <DropdownMenuSeparator />
-                <DropdownMenuGroup>
-                    <DropdownMenuItem>
-                        <Link
-                            href="/support"
-                            className="flex w-full flex-row items-center gap-2"
-                        >
-                            <Headset />
-                            Suporte
-                        </Link>
-                    </DropdownMenuItem>
-                </DropdownMenuGroup>
-                <DropdownMenuSeparator />
-                <DropdownMenuGroup>
-                    <DropdownMenuItem>
-                        <Link
-                            href="/user"
-                            className="flex w-full flex-row items-center gap-2"
-                        >
-                            <BadgeCheck />
-                            Minha Conta
-                        </Link>
-                    </DropdownMenuItem>
-                </DropdownMenuGroup>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                    className="text-destructive focus:text-destructive"
-                    onClick={handleLoggout}
-                >
-                    <LogOut />
-                    Sair
-                </DropdownMenuItem>
-            </DropdownMenuContent>
-        </DropdownMenu>
-    )
-
+              <Headset /> Suporte
+            </Link>
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            className="text-primary focus:text-primary"
+            onSelect={logout}
+          >
+            <LogOut /> Sair
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
+  );
 }
-
-export default UserMenu;
