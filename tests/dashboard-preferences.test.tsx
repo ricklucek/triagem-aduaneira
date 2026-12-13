@@ -30,7 +30,7 @@ describe("Indicadores da visão geral", () => {
       <PanelSettings role="operacao" selected={["created"]} onSave={save} />,
     );
     fireEvent.click(screen.getByText("Personalizar painel"));
-    expect(screen.queryByText("Detalhes dos serviços")).toBeNull();
+    expect(screen.queryByText("Serviços nos escopos")).toBeNull();
     fireEvent.click(screen.getByLabelText("Escopos criados por mim"));
     expect(
       screen.getByRole("button", { name: "Salvar" }).hasAttribute("disabled"),

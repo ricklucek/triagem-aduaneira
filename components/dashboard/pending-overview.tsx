@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -116,7 +116,15 @@ function PendingTile({
   );
 }
 
-function Freshness({ rows, today }: { rows: RecordRow[]; today: string }) {
+function Freshness({
+  rows,
+  today,
+  children,
+}: {
+  rows: RecordRow[];
+  today: string;
+  children?: ReactNode;
+}) {
   const counts = [
     {
       label: "Menos de 6 meses",
@@ -139,14 +147,14 @@ function Freshness({ rows, today }: { rows: RecordRow[]; today: string }) {
   const bands = counts.filter((b, i) => i < 3 || b.count);
   return (
     <section
-      className="min-w-0 rounded-2xl border bg-card p-5 shadow-xs"
+      className="flex min-w-0 flex-col rounded-2xl border bg-card p-5 shadow-xs"
       aria-label="Atualização dos publicados"
     >
       <h3 className="flex items-center gap-2 font-semibold">
         <ChartNoAxesColumn className="size-[18px] text-action" /> Última
         atualização
       </h3>
-      <div className="mt-5 flex flex-wrap items-baseline gap-2">
+      <div className="mt-3 flex flex-wrap items-baseline gap-2">
         <strong className="font-heading text-3xl font-semibold tabular-nums">
           {number(total)}
         </strong>
@@ -166,11 +174,11 @@ function Freshness({ rows, today }: { rows: RecordRow[]; today: string }) {
           />
         ))}
       </div>
-      <ul className="mt-4 divide-y text-sm">
+      <ul className="mt-3 mb-auto divide-y text-sm">
         {bands.map((b) => (
           <li
             key={b.label}
-            className="flex items-center gap-2 py-3 tabular-nums"
+            className="flex items-center gap-2 py-2.5 tabular-nums"
           >
             <span className={cn("size-2 shrink-0 rounded-full", b.color)} />
             {b.label}
@@ -181,6 +189,7 @@ function Freshness({ rows, today }: { rows: RecordRow[]; today: string }) {
           </li>
         ))}
       </ul>
+      {children}
     </section>
   );
 }
@@ -295,14 +304,21 @@ function Queue({ groups }: { groups: Group[] }) {
 export function PendingOverview({
   role,
   chosen,
+  scopeDirectory,
+  creationSummary,
+  refreshMetrics,
 }: {
   role: UserRole;
   chosen: PendingKey[];
+  scopeDirectory?: Directory;
+  creationSummary?: ReactNode;
+  refreshMetrics?: () => void;
 }) {
   const scopeArea = pendingArea(role, "six");
-  const scopes = useDirectoryRows(
-    chosen.some((k) => k !== "missing") ? scopeArea : null,
+  const localScopes = useDirectoryRows(
+    !scopeDirectory && chosen.some((k) => k !== "missing") ? scopeArea : null,
   );
+  const scopes = scopeDirectory ?? localScopes;
   const clients = useDirectoryRows(
     chosen.includes("missing") ? "clients" : null,
   );
@@ -338,7 +354,10 @@ export function PendingOverview({
           className="text-muted-foreground"
           disabled={loading}
           aria-label="Atualizar pendências"
-          onClick={() => sources.forEach((source) => void source.mutate())}
+          onClick={() => {
+            sources.forEach((source) => void source.mutate());
+            refreshMetrics?.();
+          }}
         >
           <RefreshCw className={loading ? "animate-spin" : ""} /> Atualizar
         </Button>
@@ -376,7 +395,11 @@ export function PendingOverview({
           showBands && "@4xl:grid-cols-[minmax(18rem,0.85fr)_minmax(0,1.55fr)]",
         )}
       >
-        {showBands && <Freshness rows={scopes.data!.items} today={today} />}
+        {showBands && (
+          <Freshness rows={scopes.data!.items} today={today}>
+            {creationSummary}
+          </Freshness>
+        )}
         <Queue groups={groups} />
       </div>
     </section>

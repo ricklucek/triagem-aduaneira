@@ -19,6 +19,29 @@ import type {
   UserScopesResponse,
 } from "@/lib/api/types/dashboard-api";
 
+// A busca na carteira deve abranger todos os vínculos, inclusive após o limite da API.
+async function getPortfolio<T>(
+  url: string,
+  filters?: ScopesByUserFilters | ClientsByUserFilters,
+) {
+  const items: T[] = [];
+  let total: number;
+  do {
+    const offset = items.length;
+    const { data } = await http.get<{
+      items: T[];
+      total: number;
+      offset: number;
+    }>(url, { params: { ...filters, limit: 500, offset } });
+    total = data.total;
+    if (data.offset !== offset || (!data.items.length && offset < total)) {
+      throw new Error("Não foi possível carregar a carteira completa.");
+    }
+    items.push(...data.items);
+  } while (items.length < total);
+  return { items, total, offset: 0, limit: items.length };
+}
+
 export const dashboardApi = {
   async getAdminMetrics(): Promise<AdminDashboardResponse> {
     const { data } = await http.get<AdminDashboardResponse>(
@@ -51,11 +74,10 @@ export const dashboardApi = {
     userId: string,
     params?: ScopesByUserFilters,
   ): Promise<UserScopesResponse> {
-    const { data } = await http.get<UserScopesResponse>(
+    return getPortfolio<UserScopesResponse["items"][number]>(
       API_ROUTES.dashboards.adminUserScopes(userId),
-      { params: { ...params } },
+      params,
     );
-    return data;
   },
 
   async getAdminClientsByUser(
@@ -72,11 +94,10 @@ export const dashboardApi = {
     userId: string,
     params?: ClientsByUserFilters,
   ): Promise<ListClientsResponse> {
-    const { data } = await http.get<ListClientsResponse>(
+    return getPortfolio<ListClientsResponse["items"][number]>(
       API_ROUTES.dashboards.adminUserClients(userId),
-      { params: { ...params } },
+      params,
     );
-    return data;
   },
 
   async getAdminServicesMetrics(

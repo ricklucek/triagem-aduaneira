@@ -20,8 +20,8 @@ import {
   useScopes,
 } from "@/lib/api/hooks/use-scope-api";
 import { useClients } from "@/lib/api/hooks/use-clients-api";
-import ScopesBySectorSection from "@/components/dashboard/admin/ScopesBySector";
-import ClientsBySectorSection from "@/components/dashboard/admin/ClientsBySector";
+import TeamLookup from "@/components/dashboard/admin/TeamLookup";
+import { useDirectoryRows } from "@/components/scope/directory/use-directory-rows";
 import ServicesSection from "@/components/dashboard/admin/ServicesSection";
 import DashboardProfileFilter from "@/components/dashboard/admin/DashboardProfileFilter";
 
@@ -73,6 +73,9 @@ const summaryKeys = [
   "totalDistinctServices",
 ] as const;
 
+const creationKeys = ["monthCreatedScopes", "weekCreatedScopes"] as const;
+const overviewKeys = ["totalScopes", ...creationKeys] as const;
+
 function TeamMetrics({ panels, tagId }: IndicatorsProps & { tagId?: string }) {
   const metrics = useAdminDashboardMetrics({ status: "published", tagId });
   return (
@@ -92,31 +95,92 @@ function TeamMetrics({ panels, tagId }: IndicatorsProps & { tagId?: string }) {
   );
 }
 
-function TeamPanel({ panels, admin }: IndicatorsProps & { admin: boolean }) {
+function TeamPanel({
+  panels,
+  role,
+}: IndicatorsProps & { role: "admin" | "comercial" }) {
   const [tagId, setTagId] = useState<string>();
+  const pending = pendingByRole[role].filter((key) => panels.includes(key));
+  const ages = pending.includes("six") || pending.includes("year");
+  const scopes = panels.includes("scopesBySector");
+  const clients = panels.includes("clientsBySector");
+  const services = role === "admin" && panels.includes("services");
+  const directory = useDirectoryRows(
+    ages || pending.includes("draft") || scopes || clients ? "scopes" : null,
+  );
+  const creation = creationKeys.filter((key) => panels.includes(key));
+  const combined = ages && !directory.error;
+  const metrics = useAdminDashboardMetrics(
+    { status: "published" },
+    combined && creation.length > 0,
+  );
+  // O histórico e as pendências são gerais. Quando a equipe é filtrada,
+  // mostre os totais desse perfil separadamente, com o mesmo recorte das tabelas.
+  const otherMetrics = summaryKeys.filter(
+    (key) =>
+      panels.includes(key) &&
+      (!combined || !overviewKeys.some((id) => id === key)),
+  );
+  const team = !!(scopes || clients || services || otherMetrics.length);
+  const teamMetrics =
+    tagId && team
+      ? summaryKeys.filter((key) => panels.includes(key))
+      : otherMetrics;
+
   return (
     <>
-      <DashboardProfileFilter
-        tagId={tagId}
-        onTagChange={setTagId}
-        description="Aplique um perfil aos indicadores e às tabelas da equipe abaixo."
-      />
-      {summaryKeys.some((key) => panels.includes(key)) && (
-        <TeamMetrics key={tagId} panels={panels} tagId={tagId} />
+      {!!pending.length && (
+        <PendingOverview
+          role={role}
+          chosen={pending}
+          scopeDirectory={directory}
+          refreshMetrics={creation.length ? metrics.mutate : undefined}
+          creationSummary={
+            creation.length > 0 && (
+              <dl className="mt-3 flex divide-x rounded-xl bg-muted/60 py-3">
+                {creation.map((id) => (
+                  <div key={id} className="flex-1 px-3">
+                    <dt className="text-xs text-muted-foreground">
+                      {panelLabels[id]}
+                    </dt>
+                    <dd className="mt-1 font-heading text-xl font-semibold tabular-nums">
+                      {metrics.isLoading ? (
+                        <Skeleton
+                          className="h-6 w-10"
+                          aria-label="Carregando…"
+                        />
+                      ) : metrics.error || metrics.data?.[id] === undefined ? (
+                        <span className="text-xs font-normal text-muted-foreground">
+                          Indisponível
+                        </span>
+                      ) : (
+                        metrics.data[id].toLocaleString("pt-BR")
+                      )}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            )
+          }
+        />
       )}
-      {panels.includes("scopesBySector") && (
-        <div className="h-105 w-full">
-          <ScopesBySectorSection tagId={tagId} />
-        </div>
+      {team && <DashboardProfileFilter tagId={tagId} onTagChange={setTagId} />}
+      {teamMetrics.length > 0 && (
+        <TeamMetrics
+          key={"metrics:" + tagId}
+          panels={teamMetrics}
+          tagId={tagId}
+        />
       )}
-      {panels.includes("clientsBySector") && (
-        <div className="h-105 w-full">
-          <ClientsBySectorSection tagId={tagId} />
-        </div>
+      {(scopes || clients) && (
+        <TeamLookup
+          tagId={tagId}
+          scopes={scopes}
+          clients={clients}
+          directory={directory}
+        />
       )}
-      {admin && panels.includes("services") && (
-        <ServicesSection tagId={tagId} />
-      )}
+      {services && <ServicesSection key={tagId} tagId={tagId} />}
     </>
   );
 }
@@ -226,9 +290,10 @@ export default function DashboardRoleView({
             <PanelSettings role={role} selected={panels} onSave={save} />
           </PageActions>
         </div>
-        {!!pending.length && <PendingOverview role={role} chosen={pending} />}
-        {showMetrics && (role === "admin" || role === "comercial") && (
-          <TeamPanel panels={panels} admin={role === "admin"} />
+        {role === "admin" || role === "comercial" ? (
+          <TeamPanel panels={panels} role={role} />
+        ) : (
+          !!pending.length && <PendingOverview role={role} chosen={pending} />
         )}
         {showMetrics && role === "operacao" && (
           <OperationsPanel panels={panels} />
