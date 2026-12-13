@@ -1,11 +1,11 @@
 import Link from "next/link";
-import { ArrowRight, Building2, PlugZap, ShieldCheck, UserCog, UsersRound } from "lucide-react";
+import { ArrowRight, Building2, UserCog, UsersRound } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 const settingsSections = [
   {
     title: "Gerenciar contas de usuário",
-    description: "Gerencie contas de usuário com acesso a plataforma",
+    description: "Gerencie contas de usuário com acesso à plataforma",
     href: "/settings/users",
     icon: UsersRound,
   },
@@ -21,18 +21,6 @@ const settingsSections = [
     href: "/settings/organization",
     icon: Building2,
   },
-  {
-    title: "Integrações",
-    description: "Configure conexões compartilhadas, como o acesso ao Portal Único",
-    href: "/settings/integrations",
-    icon: PlugZap,
-  },
-  {
-    title: "Acesso as ferramentas",
-    description: "Habilite os acessos dos seus usuários nas ferramentas disponíveis",
-    href: "/settings/tools-access",
-    icon: ShieldCheck,
-  },
 ];
 
 export default function GeneralSettingsPage() {
@@ -46,7 +34,7 @@ export default function GeneralSettingsPage() {
           </p>
         </div>
 
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-4 md:grid-cols-3">
           {settingsSections.map((section) => (
             <Link key={section.href} href={section.href} className="group h-full">
               <Card className="h-full transition-colors hover:border-primary/60 hover:bg-muted/40">
