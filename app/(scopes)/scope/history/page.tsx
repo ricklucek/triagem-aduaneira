@@ -1,485 +1,267 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import {
-  AlertTriangle,
-  ArrowLeft,
-  ArrowRight,
-  CalendarDays,
-  CheckCircle2,
+  ChevronLeft,
   ChevronRight,
-  History,
-  Loader2,
-  RotateCcw,
+  RefreshCw,
   Search,
+  SlidersHorizontal,
+  X,
   ShieldCheck,
-  UserRound,
+  History,
 } from "lucide-react";
-
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
+import { PageAction, PageActions } from "@/components/ui/page-actions";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import { toast } from "@/components/ui/toast";
-import { useAuditEventOptions, useAuditEvents } from "@/lib/api/hooks/use-audit-api";
-import { auditApi } from "@/lib/api/services/audit";
-import type {
-  AuditChange,
-  AuditEvent,
-  AuditEventFilters,
-  AuditReversalPreview,
-} from "@/lib/api/types/audit-api";
+  useAuditEventOptions,
+  useAuditEvents,
+} from "@/lib/api/hooks/use-audit-api";
+import type { AuditEvent, AuditEventFilters } from "@/lib/api/types/audit-api";
 import { useAuthSession } from "@/lib/auth/session-storage";
-
-const PAGE_SIZE = 30;
-
-const actionLabels: Record<string, string> = {
-  "scope.created": "Escopo criado",
-  "scope.updated": "Escopo atualizado",
-  "scope.published": "Escopo publicado",
-  "scope.deactivated": "Escopo inativado",
-  "scope.reactivated": "Escopo reativado",
-  "scope.deleted": "Escopo excluído",
-  "scope.attachment_uploaded": "Anexo adicionado",
-  "scope.attachment_deleted": "Anexo removido",
-  "scope.bulk_updated": "Alteração em massa",
-  "scope.reversed": "Reversão de escopo",
-  "user.created": "Usuário criado",
-  "user.updated": "Usuário atualizado",
-  "user.activated": "Usuário reativado",
-  "user.deactivated": "Usuário inativado",
-  "user_tag.created": "Tag criada",
-  "user_tag.updated": "Tag atualizada",
-};
-
-const fieldLabels: Record<string, string> = {
-  size_bytes: "Tamanho do arquivo",
-  content_type: "Tipo do arquivo",
-  uploaded_at: "Data do envio",
-  uploaded_by: "Enviado por",
-  status: "Status",
-  archivedFromStatus: "Estado antes da inativação",
-  archivedAt: "Data da inativação",
-  archivedById: "Responsável pela inativação",
-  draft: "Rascunho",
-  publishedSnapshot: "Versão publicada",
-  responsibleUserId: "Responsável comercial",
-  clientId: "Cliente",
-  version: "Versão",
-  lastPublishedAt: "Última publicação",
-  name: "Nome",
-  email: "E-mail",
-  role: "Nível de acesso",
-  department: "Setor",
-  active: "Ativo",
-  tags: "Tags",
-  credentialsChanged: "Credenciais alteradas",
-};
-
-function actionLabel(action: string) {
-  return actionLabels[action] ?? action;
-}
-
-function actionBadge(action: string) {
-  if (action.includes("deleted") || action.includes("deactivated")) return "destructive";
-  if (action.includes("published") || action.includes("created")) return "default";
-  return "secondary";
-}
-
-function formatDate(value: string) {
-  return new Intl.DateTimeFormat("pt-BR", {
-    dateStyle: "short",
-    timeStyle: "short",
-  }).format(new Date(value));
-}
-
-function getPath(source: Record<string, unknown> | null | undefined, path: string) {
-  if (!source) return undefined;
-  return path.split(".").reduce<unknown>((value, key) => {
-    if (!value || typeof value !== "object") return undefined;
-    return (value as Record<string, unknown>)[key];
-  }, source);
-}
-
-function formatValue(value: unknown) {
-  if (value === undefined || value === null || value === "") return "—";
-  if (typeof value === "boolean") return value ? "Sim" : "Não";
-  if (typeof value === "string" || typeof value === "number") return String(value);
-  const serialized = JSON.stringify(value, null, 2);
-  return serialized.length > 600 ? `${serialized.slice(0, 600)}…` : serialized;
-}
-
-function fieldLabel(path: string) {
-  const segments = path.split(".");
-  const key = segments.at(-1) ?? path;
-  return fieldLabels[key] ?? path;
-}
-
-function errorMessage(error: unknown) {
-  return error instanceof Error ? error.message : "Não foi possível concluir a operação.";
-}
+import { EventList } from "./EventList";
+import { EventDetails } from "./EventDetails";
+import { Filters, activeFilters } from "./Filters";
+import { PAGE_SIZE, queryFilters } from "./history-model";
 
 export default function AuditHistoryPage() {
   const session = useAuthSession();
-  const [draftFilters, setDraftFilters] = useState<AuditEventFilters>({});
-  const [filters, setFilters] = useState<AuditEventFilters>({
-    limit: PAGE_SIZE,
-    offset: 0,
-  });
-  const [selected, setSelected] = useState<AuditEvent | null>(null);
-  const [detailLoading, setDetailLoading] = useState(false);
-  const [reversalOpen, setReversalOpen] = useState(false);
-  const [reversalPreview, setReversalPreview] = useState<AuditReversalPreview | null>(null);
-  const [reversalLoading, setReversalLoading] = useState(false);
-  const [confirmation, setConfirmation] = useState("");
-
-  const events = useAuditEvents(filters);
-  const options = useAuditEventOptions();
-  const isAdmin = session?.user.role === "admin";
-  const total = events.data?.total ?? 0;
-  const page = Math.floor((filters.offset ?? 0) / PAGE_SIZE) + 1;
-  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-
-  const actors = useMemo(
-    () => (options.data?.actors ?? []).filter((actor) => actor.id),
-    [options.data?.actors],
-  );
-
-  function applyFilters() {
-    setFilters({
-      ...draftFilters,
-      q: draftFilters.q?.trim() || undefined,
-      limit: PAGE_SIZE,
-      offset: 0,
-    });
-  }
-
-  function clearFilters() {
-    setDraftFilters({});
-    setFilters({ limit: PAGE_SIZE, offset: 0 });
-  }
-
-  async function openDetail(event: AuditEvent) {
-    setSelected(event);
-    setDetailLoading(true);
-    try {
-      setSelected(await auditApi.getEvent(event.id));
-    } catch (error) {
-      toast.error(errorMessage(error));
-      setSelected(null);
-    } finally {
-      setDetailLoading(false);
-    }
-  }
-
-  async function openReversal() {
-    if (!selected) return;
-    setReversalOpen(true);
-    setReversalLoading(true);
-    setReversalPreview(null);
-    setConfirmation("");
-    try {
-      setReversalPreview(await auditApi.previewReversal(selected.id));
-    } catch (error) {
-      toast.error(errorMessage(error));
-      setReversalOpen(false);
-    } finally {
-      setReversalLoading(false);
-    }
-  }
-
-  async function confirmReversal() {
-    if (!selected || confirmation.trim().toUpperCase() !== "REVERTER") return;
-    setReversalLoading(true);
-    try {
-      const result = await auditApi.reverseEvent(selected.id);
-      toast.success(`${result.result.reverted} alteração(ões) revertida(s).`);
-      setReversalOpen(false);
-      setSelected(result.event);
-      await events.mutate();
-    } catch (error) {
-      toast.error(errorMessage(error));
-    } finally {
-      setReversalLoading(false);
-    }
-  }
-
-  if (!session) {
-    return (
-      <main className="flex w-full items-center justify-center p-6 text-sm text-muted-foreground">
-        <Loader2 className="mr-2 size-4 animate-spin" /> Validando acesso...
-      </main>
-    );
-  }
-
   return (
-    <main className="w-full min-w-0 overflow-y-auto p-4 md:p-6">
-      <div className="mx-auto flex max-w-7xl flex-col gap-6">
-        <div>
-          <h1 className="flex items-center gap-2 text-2xl font-semibold">
-            <History className="size-6" /> Histórico da plataforma
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Consulte quem alterou cada registro, compare os valores e acompanhe operações em massa.
-          </p>
-        </div>
-
-        <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="text-base">Filtros</CardTitle>
-          </CardHeader>
-          <CardContent className="grid gap-3 md:grid-cols-2 xl:grid-cols-6">
-            <div className="relative xl:col-span-2">
-              <Search className="absolute left-3 top-2.5 size-4 text-muted-foreground" />
-              <Input
-                value={draftFilters.q ?? ""}
-                onChange={(event) => setDraftFilters((current) => ({ ...current, q: event.target.value }))}
-                onKeyDown={(event) => { if (event.key === "Enter") applyFilters(); }}
-                placeholder="Ação, cliente ou responsável"
-                className="pl-9"
-              />
-            </div>
-            <Select
-              value={draftFilters.module ?? "all"}
-              onValueChange={(value) => setDraftFilters((current) => ({ ...current, module: value === "all" ? undefined : value }))}
-            >
-              <SelectTrigger><SelectValue placeholder="Módulo" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Todos os módulos</SelectItem>
-                {(options.data?.modules ?? []).map((module) => (
-                  <SelectItem key={module} value={module}>{module === "scopes" ? "Escopos" : "Usuários"}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Select
-              value={draftFilters.action ?? "all"}
-              onValueChange={(value) => setDraftFilters((current) => ({ ...current, action: value === "all" ? undefined : value }))}
-            >
-              <SelectTrigger><SelectValue placeholder="Ação" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Todas as ações</SelectItem>
-                {(options.data?.actions ?? []).map((action) => (
-                  <SelectItem key={action} value={action}>{actionLabel(action)}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Select
-              value={draftFilters.actorUserId ?? "all"}
-              onValueChange={(value) => setDraftFilters((current) => ({ ...current, actorUserId: value === "all" ? undefined : value }))}
-            >
-              <SelectTrigger><SelectValue placeholder="Responsável" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Todas as pessoas</SelectItem>
-                {actors.map((actor) => (
-                  <SelectItem key={actor.id!} value={actor.id!}>{actor.name}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <div className="flex gap-2">
-              <Button onClick={applyFilters} className="flex-1"><Search /> Filtrar</Button>
-              <Button variant="outline" onClick={clearFilters}>Limpar</Button>
-            </div>
-            <label className="space-y-1 text-xs text-muted-foreground xl:col-start-1">
-              <span className="flex items-center gap-1"><CalendarDays className="size-3" /> De</span>
-              <Input type="date" value={draftFilters.dateFrom ?? ""} onChange={(event) => setDraftFilters((current) => ({ ...current, dateFrom: event.target.value || undefined }))} />
-            </label>
-            <label className="space-y-1 text-xs text-muted-foreground">
-              <span>Até</span>
-              <Input type="date" value={draftFilters.dateTo ?? ""} onChange={(event) => setDraftFilters((current) => ({ ...current, dateTo: event.target.value || undefined }))} />
-            </label>
-          </CardContent>
-        </Card>
-
-        <Card className="overflow-hidden">
-          <CardHeader className="flex-row items-center justify-between border-b">
-            <div>
-              <CardTitle>Operações registradas</CardTitle>
-              <p className="mt-1 text-sm text-muted-foreground">{total} evento(s) encontrado(s)</p>
-            </div>
-            {isAdmin ? <Badge variant="outline"><ShieldCheck /> Visão administrativa</Badge> : null}
-          </CardHeader>
-          <CardContent className="p-0">
-            {events.isLoading ? (
-              <div className="flex items-center justify-center p-12 text-sm text-muted-foreground"><Loader2 className="mr-2 size-4 animate-spin" /> Carregando histórico...</div>
-            ) : events.error ? (
-              <Alert variant="destructive" className="m-5"><AlertTriangle /><AlertTitle>Não foi possível carregar</AlertTitle><AlertDescription>{errorMessage(events.error)}</AlertDescription></Alert>
-            ) : (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Data</TableHead>
-                    <TableHead>Ação</TableHead>
-                    <TableHead>Registro</TableHead>
-                    <TableHead>Responsável</TableHead>
-                    <TableHead className="text-center">Impactados</TableHead>
-                    <TableHead className="w-12" />
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {(events.data?.items ?? []).map((event) => (
-                    <TableRow key={event.id} className="cursor-pointer" onClick={() => void openDetail(event)}>
-                      <TableCell className="text-muted-foreground">{formatDate(event.createdAt)}</TableCell>
-                      <TableCell><Badge variant={actionBadge(event.action)}>{actionLabel(event.action)}</Badge></TableCell>
-                      <TableCell className="max-w-sm whitespace-normal">
-                        <div className="font-medium">{event.targetLabel ?? event.title}</div>
-                        {event.operationId ? <div className="text-xs text-muted-foreground">Operação agrupada</div> : null}
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-2"><UserRound className="size-4 text-muted-foreground" /><div><div>{event.actor.name}</div><div className="text-xs text-muted-foreground">{event.actor.email}</div></div></div>
-                      </TableCell>
-                      <TableCell className="text-center">{event.affectedCount}</TableCell>
-                      <TableCell><ChevronRight className="size-4 text-muted-foreground" /></TableCell>
-                    </TableRow>
-                  ))}
-                  {!events.data?.items.length ? (
-                    <TableRow><TableCell colSpan={6} className="h-32 text-center text-muted-foreground">Nenhum evento corresponde aos filtros.</TableCell></TableRow>
-                  ) : null}
-                </TableBody>
-              </Table>
-            )}
-          </CardContent>
-        </Card>
-
-        <div className="flex items-center justify-between">
-          <span className="text-sm text-muted-foreground">Página {page} de {totalPages}</span>
-          <div className="flex gap-2">
-            <Button variant="outline" disabled={page <= 1} onClick={() => setFilters((current) => ({ ...current, offset: Math.max((current.offset ?? 0) - PAGE_SIZE, 0) }))}><ArrowLeft /> Anterior</Button>
-            <Button variant="outline" disabled={page >= totalPages} onClick={() => setFilters((current) => ({ ...current, offset: (current.offset ?? 0) + PAGE_SIZE }))}>Próxima <ArrowRight /></Button>
-          </div>
-        </div>
-      </div>
-
-      <Sheet open={Boolean(selected)} onOpenChange={(open) => { if (!open) setSelected(null); }}>
-        <SheetContent className="w-full overflow-y-auto sm:max-w-3xl">
-          <SheetHeader className="border-b pr-12">
-            <SheetTitle>{selected?.title}</SheetTitle>
-            <SheetDescription>{selected ? `${formatDate(selected.createdAt)} · ${selected.actor.name}` : ""}</SheetDescription>
-          </SheetHeader>
-          {detailLoading ? (
-            <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground"><Loader2 className="mr-2 size-4 animate-spin" /> Carregando detalhes...</div>
-          ) : selected ? (
-            <div className="space-y-5 px-4 pb-6">
-              <div className="flex flex-wrap items-center gap-2">
-                <Badge variant={actionBadge(selected.action)}>{actionLabel(selected.action)}</Badge>
-                <Badge variant="outline">{selected.affectedCount} registro(s)</Badge>
-                {selected.reversed ? <Badge variant="outline"><CheckCircle2 /> Já revertido</Badge> : null}
-              </div>
-              {selected.summary ? <p className="text-sm text-muted-foreground">{selected.summary}</p> : null}
-              {isAdmin && selected.reversible && !selected.reversed ? (
-                <Alert>
-                  <RotateCcw />
-                  <AlertTitle>Reversão disponível</AlertTitle>
-                  <AlertDescription className="flex flex-col gap-3">
-                    <span>A operação será revertida somente nos registros que não sofreram alterações posteriores.</span>
-                    <Button size="sm" variant="outline" className="w-fit" onClick={() => void openReversal()}><RotateCcw /> Analisar reversão</Button>
-                  </AlertDescription>
-                </Alert>
-              ) : null}
-              <div className="space-y-4">
-                {(selected.changes ?? []).map((change) => <ChangeCard key={change.id} change={change} />)}
-              </div>
-            </div>
-          ) : null}
-        </SheetContent>
-      </Sheet>
-
-      <Dialog open={reversalOpen} onOpenChange={setReversalOpen}>
-        <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>Confirmar reversão</DialogTitle>
-            <DialogDescription>Esta é uma nova operação auditada. O evento original não será alterado ou apagado.</DialogDescription>
-          </DialogHeader>
-          {reversalLoading && !reversalPreview ? (
-            <div className="flex items-center justify-center p-8 text-sm text-muted-foreground"><Loader2 className="mr-2 size-4 animate-spin" /> Verificando conflitos...</div>
-          ) : reversalPreview ? (
-            <div className="space-y-4">
-              <div className="grid grid-cols-3 gap-3">
-                <StatusMetric label="Elegíveis" value={reversalPreview.eligible} tone="success" />
-                <StatusMetric label="Conflitos" value={reversalPreview.conflicts} tone="warning" />
-                <StatusMetric label="Ignorados" value={reversalPreview.skipped} tone="neutral" />
-              </div>
-              {reversalPreview.conflicts ? (
-                <Alert><AlertTriangle /><AlertTitle>Há alterações posteriores</AlertTitle><AlertDescription>Escopos com conflito serão preservados e ignorados pela reversão.</AlertDescription></Alert>
-              ) : null}
-              <div className="max-h-52 space-y-2 overflow-y-auto rounded-lg border p-2">
-                {reversalPreview.items.map((item) => (
-                  <div key={item.changeId} className="flex items-start justify-between gap-3 rounded-md p-2 text-sm">
-                    <div><div className="font-medium">{item.label}</div>{item.reason ? <div className="text-xs text-muted-foreground">{item.reason}</div> : null}</div>
-                    <Badge variant={item.status === "eligible" ? "default" : "outline"}>{item.status === "eligible" ? "Será revertido" : "Ignorado"}</Badge>
-                  </div>
-                ))}
-              </div>
-              <label className="space-y-2 text-sm font-medium">
-                <span>Digite <strong>REVERTER</strong> para confirmar</span>
-                <Input value={confirmation} onChange={(event) => setConfirmation(event.target.value)} autoComplete="off" />
-              </label>
-            </div>
-          ) : null}
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setReversalOpen(false)}>Cancelar</Button>
-            <Button variant="destructive" disabled={reversalLoading || !reversalPreview?.eligible || confirmation.trim().toUpperCase() !== "REVERTER"} onClick={() => void confirmReversal()}>
-              {reversalLoading ? <Loader2 className="animate-spin" /> : <RotateCcw />} Reverter elegíveis
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+    <main className="@container min-h-full w-full min-w-0 bg-muted/30">
+      {session ? (
+        <HistoryPanel
+          key={session.user.id}
+          admin={session.user.role === "admin"}
+        />
+      ) : (
+        <p role="status" className="p-6 text-sm text-muted-foreground">
+          Validando acesso…
+        </p>
+      )}
     </main>
   );
 }
 
-function ChangeCard({ change }: { change: AuditChange }) {
-  const fields = change.changedFields.slice(0, 100);
+function HistoryPanel({ admin }: { admin: boolean }) {
+  const options = useAuditEventOptions();
+  const [filters, setFilters] = useState<AuditEventFilters>({});
+  const [search, setSearch] = useState("");
+  const [showFilters, setShowFilters] = useState(false);
+  const [selected, setSelected] = useState<AuditEvent | null>(null);
+  const [revision, refresh] = useState(0);
+  const chips = activeFilters(filters, options.data);
+  function apply(next: AuditEventFilters) {
+    setFilters({ ...next, offset: 0 });
+    setSearch(next.q ?? "");
+    setShowFilters(false);
+  }
   return (
-    <Card>
-      <CardHeader className="border-b py-4">
-        <CardTitle className="text-base">{change.label}</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-3 p-4">
-        {fields.map((field) => (
-          <div key={field} className="grid gap-2 rounded-lg border p-3 text-sm md:grid-cols-[minmax(0,10rem)_1fr_1fr]">
-            <div className="font-medium">{fieldLabel(field)}</div>
-            <div className="min-w-0"><div className="mb-1 text-xs uppercase text-muted-foreground">Antes</div><pre className="whitespace-pre-wrap break-words font-sans text-xs">{formatValue(getPath(change.before, field))}</pre></div>
-            <div className="min-w-0"><div className="mb-1 text-xs uppercase text-muted-foreground">Depois</div><pre className="whitespace-pre-wrap break-words font-sans text-xs">{formatValue(getPath(change.after, field))}</pre></div>
-          </div>
-        ))}
-        {change.changedFields.length > fields.length ? <p className="text-xs text-muted-foreground">Mais {change.changedFields.length - fields.length} campo(s) alterado(s).</p> : null}
-      </CardContent>
-    </Card>
+    <div className="mx-auto grid max-w-[1800px] min-w-0 grid-cols-1 gap-5 p-3 @lg:p-6 @5xl:p-8">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="font-heading text-2xl font-bold tracking-tight @lg:text-3xl">
+          Histórico
+        </h1>
+        <div className="flex items-center gap-4">
+          {admin && (
+            <span className="hidden items-center gap-1.5 text-sm text-muted-foreground @xl:inline-flex">
+              <ShieldCheck className="size-4" />
+              Visão administrativa
+            </span>
+          )}
+          <PageActions label="Ações do histórico">
+            <PageAction onClick={() => refresh((v) => v + 1)}>
+              <RefreshCw /> Atualizar
+            </PageAction>
+          </PageActions>
+        </div>
+      </div>
+      <section
+        aria-label="Atividade da plataforma"
+        className="min-w-0 rounded-2xl border bg-card shadow-xs"
+      >
+        <div className="flex flex-wrap items-center gap-2 p-4 @lg:gap-3 @lg:px-5">
+          <form
+            role="search"
+            className="relative mr-auto flex min-w-0 flex-1 basis-52 max-w-md"
+            onSubmit={(e) => {
+              e.preventDefault();
+              apply({ ...filters, q: search.trim() || undefined });
+            }}
+          >
+            <Input
+              type="search"
+              placeholder="Buscar eventos"
+              title="Buscar ação, cliente ou autor"
+              aria-label="Buscar ação, cliente ou autor"
+              maxLength={255}
+              className="h-10 bg-background pr-11"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            <Button
+              type="submit"
+              aria-label="Buscar no histórico"
+              variant="ghost"
+              size="icon-sm"
+              className="absolute top-1 right-1 text-muted-foreground"
+            >
+              <Search />
+            </Button>
+          </form>
+          <Button
+            variant="outline"
+            className="h-10 rounded-xl"
+            onClick={() => setShowFilters(true)}
+          >
+            <SlidersHorizontal />
+            Filtros
+          </Button>
+          {!!chips.length && (
+            <div className="flex w-full flex-wrap items-center gap-2 pt-1">
+              {chips.map(([key, label]) => (
+                <button
+                  key={key}
+                  aria-label={"Remover " + label}
+                  className="inline-flex max-w-full items-center gap-1 rounded-lg bg-muted px-2.5 py-1.5 text-xs font-medium hover:text-action"
+                  onClick={() => apply({ ...filters, [key]: undefined })}
+                >
+                  <span className="truncate">{label}</span>
+                  <X className="size-3.5 shrink-0" />
+                </button>
+              ))}
+              <Button
+                variant="ghost"
+                size="sm"
+                className="text-action"
+                onClick={() => apply({})}
+              >
+                Limpar filtros
+              </Button>
+            </div>
+          )}
+        </div>
+        <Results
+          key={JSON.stringify([filters, revision])}
+          filters={filters}
+          open={setSelected}
+          go={(offset) => {
+            setFilters({ ...filters, offset });
+            window.scrollTo({ top: 0 });
+          }}
+        />
+      </section>
+      {showFilters && (
+        <Filters
+          initial={{ ...filters, q: search.trim() || undefined }}
+          options={options}
+          apply={apply}
+          close={() => setShowFilters(false)}
+        />
+      )}
+      {selected && (
+        <EventDetails
+          key={selected.id}
+          event={selected}
+          admin={admin}
+          close={() => setSelected(null)}
+          onReverted={(event) => {
+            setSelected(event);
+            refresh((v) => v + 1);
+          }}
+        />
+      )}
+    </div>
   );
 }
 
-function StatusMetric({ label, value, tone }: { label: string; value: number; tone: "success" | "warning" | "neutral" }) {
-  const colors = tone === "success" ? "border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-100" : tone === "warning" ? "border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-100" : "bg-muted";
-  return <div className={`rounded-lg border p-3 text-center ${colors}`}><div className="text-2xl font-semibold">{value}</div><div className="text-xs">{label}</div></div>;
+function Results({
+  filters,
+  open,
+  go,
+}: {
+  filters: AuditEventFilters;
+  open: (event: AuditEvent) => void;
+  go: (offset: number) => void;
+}) {
+  const offset = filters.offset ?? 0;
+  const { data, error, isLoading, mutate } = useAuditEvents({
+    ...queryFilters(filters),
+    offset,
+    limit: PAGE_SIZE,
+  });
+  if (error)
+    return (
+      <div
+        role="alert"
+        className="grid justify-items-center gap-3 border-t p-8 text-center text-sm"
+      >
+        Não foi possível carregar o histórico.
+        <Button variant="outline" onClick={() => void mutate()}>
+          Tentar novamente
+        </Button>
+      </div>
+    );
+  if (isLoading || !data)
+    return (
+      <div role="status" className="grid gap-4 border-t p-5">
+        <span className="sr-only">Carregando histórico…</span>
+        {[1, 2, 3, 4, 5].map((n) => (
+          <Skeleton key={n} className="h-14 rounded-xl" />
+        ))}
+      </div>
+    );
+  return (
+    <>
+      <div className="flex items-center justify-between gap-2 border-t px-4 py-3 text-sm @lg:px-5">
+        <h2 className="font-semibold">Atividades</h2>
+        <span role="status" className="text-muted-foreground">
+          {data.total.toLocaleString("pt-BR")}{" "}
+          {data.total === 1 ? "evento" : "eventos"}
+        </span>
+      </div>
+      {data.items.length ? (
+        <EventList items={data.items} onOpen={open} />
+      ) : (
+        <div className="grid justify-items-center gap-3 border-t px-4 py-14 text-center text-sm text-muted-foreground">
+          <History className="size-7" />
+          Nenhum evento encontrado.
+        </div>
+      )}
+      {(data.total > PAGE_SIZE || offset > 0) && (
+        <nav
+          aria-label="Páginas do histórico"
+          className="flex flex-wrap items-center justify-between gap-2 border-t p-4 text-sm @lg:px-5"
+        >
+          <span className="text-muted-foreground">
+            Página {1 + offset / PAGE_SIZE} de{" "}
+            {Math.max(1, Math.ceil(data.total / PAGE_SIZE))}
+          </span>
+          <div className="flex gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              aria-label="Página anterior"
+              disabled={!offset}
+              onClick={() => go(Math.max(0, offset - PAGE_SIZE))}
+            >
+              <ChevronLeft />
+              <span className="hidden @md:block">Anterior</span>
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              aria-label="Próxima página"
+              disabled={offset + PAGE_SIZE >= data.total}
+              onClick={() => go(offset + PAGE_SIZE)}
+            >
+              <span className="hidden @md:block">Próxima</span>
+              <ChevronRight />
+            </Button>
+          </div>
+        </nav>
+      )}
+    </>
+  );
 }
