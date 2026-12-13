@@ -1,7 +1,7 @@
 import { ChevronRight } from "lucide-react";
 import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
-import UserMenu from "../user/userMenu";
+import { GlobalSearch } from "./GlobalSearch";
 import NotificationsPanel from "../user/NotificationsPanel";
 import { ThemeToggle } from "@/components/theme-toggle";
 
@@ -33,13 +33,13 @@ export default function DashboardHeader({
         </span>
       </div>
       <div className="flex shrink-0 items-center gap-0.5 sm:gap-2">
-        <ThemeToggle />
-        <NotificationsPanel />
+        <GlobalSearch />
         <Separator
           orientation="vertical"
           className="mx-1 hidden data-[orientation=vertical]:h-5 sm:block"
         />
-        <UserMenu />
+        <ThemeToggle />
+        <NotificationsPanel />
       </div>
     </header>
   );

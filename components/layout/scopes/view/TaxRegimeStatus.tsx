@@ -34,14 +34,14 @@ export function TaxRegimeStatus({
       data-export-label={label}
       data-export-value={`${statusLabel}${isBenefit && hasDescription ? ` - ${String(description)}` : ""}`}
       className={cn(
-        "break-inside-avoid rounded-xl border p-3 shadow-sm [print-color-adjust:exact]",
+        "min-w-0 break-inside-avoid rounded-xl px-3.5 py-3 [print-color-adjust:exact]",
         isBenefit &&
-          "border-red-300 bg-red-50 text-red-950 dark:border-red-700/70 dark:bg-red-950/35 dark:text-red-100",
+          "bg-red-50 text-red-950 dark:bg-red-950/35 dark:text-red-100",
         isIntegral &&
-          "border-emerald-300 bg-emerald-50 text-emerald-950 dark:border-emerald-700/70 dark:bg-emerald-950/35 dark:text-emerald-100",
+          "bg-emerald-50 text-emerald-950 dark:bg-emerald-950/35 dark:text-emerald-100",
         !isBenefit &&
           !isIntegral &&
-          "border-border bg-muted/30 text-foreground",
+          "bg-zinc-100 text-foreground dark:bg-white/[0.06]",
       )}
     >
       <p

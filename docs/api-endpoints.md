@@ -136,19 +136,23 @@
 }
 ```
 
-### `GET /scopes/:scopeId/versions` _(legado / opcional)_
+### `GET /scopes/:scopeId/versions`
 
 - **Response 200**
 
 ```json
 [
   {
+    "id": "id-da-versao",
     "version_number": 1,
-    "published_at": "2026-01-01T00:00:00Z",
-    "data": { "...EscopoForm": true }
+    "created_at": "2026-01-01T00:00:00Z",
+    "created_by_id": "id-do-usuario"
   }
 ]
 ```
+
+As versões vêm em ordem decrescente. Na visualização do escopo, a data também
+aceita o campo `published_at` do formato legado, sem exigir ID ou autor.
 
 ## Dashboards por perfil
 

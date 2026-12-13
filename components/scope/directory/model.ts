@@ -186,27 +186,25 @@ export function value(row: RecordRow, column: Column) {
   }
 }
 
-const normalize = (s: string) =>
+export const normalize = (s: string) =>
   s
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase();
+export function matchesQuery(r: RecordRow, query: string) {
+  const term = normalize(query.trim());
+  const number = term.replace(/[.\/\s-]/g, "");
+  return (
+    normalize([r.client, r.alias].join(" ")).includes(term) ||
+    (!!number &&
+      cnpj(r.cnpj)
+        .replace(/[.\/\s-]/g, "")
+        .toLowerCase()
+        .includes(number))
+  );
+}
 export function matches(r: RecordRow, f: Filters, today: string) {
-  if (f.q?.trim()) {
-    const term = normalize(f.q.trim());
-    const number = term.replace(/[.\/\s-]/g, "");
-    if (
-      !normalize([r.client, r.alias].join(" ")).includes(term) &&
-      !(
-        number &&
-        cnpj(r.cnpj)
-          .replace(/[.\/\s-]/g, "")
-          .toLowerCase()
-          .includes(number)
-      )
-    )
-      return false;
-  }
+  if (f.q && !matchesQuery(r, f.q)) return false;
   if (f.status && f.status !== r.status) return false;
   if (f.link && (f.link === "linked") !== r.linked) return false;
   if (f.active && (f.active === "yes") !== r.active) return false;

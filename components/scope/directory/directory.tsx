@@ -13,7 +13,6 @@ import {
   FileText,
   Layers,
   ListChecks,
-  Loader2,
   Plus,
   Search,
   Settings2,
@@ -22,6 +21,12 @@ import {
   X,
 } from "lucide-react";
 import useSWR from "swr";
+import { PageLoading } from "@/components/scope/PageLoading";
+import {
+  PageActions,
+  PageAction,
+  ActionDivider,
+} from "@/components/ui/page-actions";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -38,7 +43,8 @@ import { http } from "@/lib/api/config/http";
 import { API_ROUTES } from "@/lib/api/config/routes";
 import type { AuthUser } from "@/lib/api/types/auth-api";
 import { Indicators } from "./indicators";
-import { Records } from "./records";
+import { PageSelection, Records } from "./records";
+import { useDirectoryRows } from "./use-directory-rows";
 import { PanelDrawer, type Panel } from "./panels";
 import {
   areas,
@@ -67,7 +73,7 @@ import {
 
 export default function Directory({ area }: { area: Area }) {
   const session = useAuthSession();
-  if (!session) return <Loading />;
+  if (!session) return <PageLoading list label="Carregando lista…" />;
   const user = session.user;
   return (
     <LoadDirectory
@@ -77,24 +83,10 @@ export default function Directory({ area }: { area: Area }) {
     />
   );
 }
-function Loading() {
-  return (
-    <div
-      className="flex w-full items-center justify-center gap-2 p-12 text-sm text-muted-foreground"
-      role="status"
-    >
-      <Loader2 className="size-4 animate-spin" />
-      Carregando lista…
-    </div>
-  );
-}
 type Context = { area: Area; user: AuthUser };
 function LoadDirectory({ area, user }: Context) {
   const url = API_ROUTES.directory.list(area);
-  const list = useSWR(
-    url,
-    async () => (await http.get<{ items: RecordRow[] }>(url)).data,
-  );
+  const list = useDirectoryRows(area);
   const preferences = useSWR(
     url + "/preferences",
     async (key) =>
@@ -105,7 +97,7 @@ function LoadDirectory({ area, user }: Context) {
     return (
       <div
         role="alert"
-        className="grid justify-items-center gap-3 p-10 text-sm"
+        className="grid w-full self-start justify-items-center gap-3 p-10 text-sm"
       >
         Não foi possível carregar{" "}
         {list.error ? "os registros" : "as preferências"}.
@@ -120,7 +112,8 @@ function LoadDirectory({ area, user }: Context) {
         </Button>
       </div>
     );
-  if (!list.data || !preferences.data) return <Loading />;
+  if (!list.data || !preferences.data)
+    return <PageLoading list label="Carregando lista…" />;
   return (
     <Workspace
       area={area}
@@ -313,25 +306,23 @@ function Workspace({
           <h1 className="font-heading text-2xl font-bold tracking-tight @lg:text-3xl">
             {areas[area]}
           </h1>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              variant="outline"
-              size="lg"
-              disabled={!total}
-              onClick={() => open("export")}
-            >
+          <PageActions label={"Ações de " + areas[area]}>
+            <PageAction disabled={!total} onClick={() => open("export")}>
               <Download />
               Exportar Excel
-            </Button>
+            </PageAction>
             {!client && edit && (
-              <Button size="lg" asChild>
-                <Link href="/scope/new">
-                  <Plus />
-                  Novo escopo
-                </Link>
-              </Button>
+              <>
+                <ActionDivider />
+                <PageAction primary asChild>
+                  <Link href="/scope/new">
+                    <Plus />
+                    Novo escopo
+                  </Link>
+                </PageAction>
+              </>
             )}
-          </div>
+          </PageActions>
         </div>
         <Indicators
           area={area}
@@ -464,12 +455,7 @@ function Workspace({
           {total > 0 && (
             <div className="flex flex-wrap items-center gap-3 border-y px-4 py-2 text-sm @3xl:hidden">
               <label className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  className="size-4 accent-action"
-                  checked={items.every((r) => selected.has(r.id))}
-                  onChange={() => pick(items)}
-                />
+                <PageSelection items={items} selected={selected} pick={pick} />
                 Página
               </label>
               <select

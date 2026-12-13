@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   Ellipsis,
   Pencil,
@@ -29,7 +30,7 @@ import { UserTagManagerSheet } from "@/components/settings/user-tag-manager-shee
 import { useUsers, useUserTags } from "@/lib/api/hooks/use-dashboards";
 import { usersApi } from "@/lib/api/services/users";
 import type { UserSummary } from "@/lib/api/types/dashboard-api";
-import { hasRole } from "@/lib/auth/guard";
+import { useAuthSession } from "@/lib/auth/session-storage";
 
 const roleLabels: Record<UserSummary["role"], string> = {
   admin: "Administrador",
@@ -61,6 +62,15 @@ function apiError(error: unknown) {
 }
 
 export default function SettingsUsersPage() {
+  const session = useAuthSession();
+  const userId = useSearchParams().get("userId");
+  if (!session) return null;
+  if (session.user.role !== "admin") return <p>Acesso restrito ao administrador.</p>;
+  return <UserDirectory key={userId} userId={userId} />;
+}
+
+function UserDirectory({ userId }: { userId: string | null }) {
+  const router = useRouter();
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("all");
   const [tagId, setTagId] = useState("all");
@@ -70,6 +80,7 @@ export default function SettingsUsersPage() {
   const users = useMemo(() => {
     const query = search.trim().toLocaleLowerCase("pt-BR");
     return (usersData ?? []).filter((user) => {
+      if (userId && user.id !== userId) return false;
       if (status === "active" && !user.ativo) return false;
       if (status === "inactive" && user.ativo) return false;
       if (tagId !== "all" && !user.tags.some((tag) => tag.id === tagId)) return false;
@@ -77,9 +88,7 @@ export default function SettingsUsersPage() {
       return [user.nome, user.email, user.setor ?? "", ...user.tags.map((tag) => tag.name)]
         .some((value) => value.toLocaleLowerCase("pt-BR").includes(query));
     });
-  }, [usersData, search, status, tagId]);
-
-  if (!hasRole("admin")) return <p>Acesso restrito ao administrador.</p>;
+  }, [usersData, search, status, tagId, userId]);
 
   const tags = tagsData ?? [];
   const activeCount = (usersData ?? []).filter((user) => user.ativo).length;
@@ -106,7 +115,7 @@ export default function SettingsUsersPage() {
   };
 
   return (
-    <main className="min-h-screen w-full space-y-6 p-4 sm:p-6">
+    <main className="min-h-screen w-full min-w-0 space-y-6 p-4 sm:p-6">
       <header className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div>
           <p className="text-sm font-medium text-primary">Configurações da organização</p>
@@ -153,7 +162,11 @@ export default function SettingsUsersPage() {
                 {users.length} resultado(s) para os filtros atuais.
               </p>
             </div>
-            <div className="grid gap-2 sm:grid-cols-[minmax(220px,1fr)_180px_200px]">
+            {userId ? (
+              <Button variant="outline" onClick={() => router.replace("/settings/users")}>
+                Ver todos os usuários
+              </Button>
+            ) : <div className="grid gap-2 sm:grid-cols-[minmax(220px,1fr)_180px_200px]">
               <div className="relative">
                 <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
@@ -180,7 +193,7 @@ export default function SettingsUsersPage() {
                   ))}
                 </SelectContent>
               </Select>
-            </div>
+            </div>}
           </div>
         </CardHeader>
         <CardContent className="px-0">
@@ -280,15 +293,15 @@ function MetricCard({
   icon: Icon,
   label,
   value,
-  tone = "blue",
+  tone = "brand",
 }: {
   icon: typeof Plus;
   label: string;
   value: number;
-  tone?: "blue" | "emerald" | "slate" | "rose";
+  tone?: "brand" | "emerald" | "slate" | "rose";
 }) {
   const tones = {
-    blue: "bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300",
+    brand: "bg-primary/10 text-primary",
     emerald: "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300",
     slate: "bg-slate-100 text-slate-700 dark:bg-slate-900 dark:text-slate-300",
     rose: "bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300",

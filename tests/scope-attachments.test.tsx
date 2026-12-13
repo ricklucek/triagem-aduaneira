@@ -9,6 +9,7 @@ import {
   within,
 } from "@testing-library/react";
 import { ScopeAttachments } from "@/components/scope/ScopeAttachments";
+import { toast } from "@/components/ui/toast";
 import {
   scopeAttachmentApi,
   uploadAttachmentFile,
@@ -100,9 +101,11 @@ describe("anexos de escopos", () => {
       type: "application/xml",
     });
     fireEvent.change(input, { target: { files: [file] } });
-    await screen.findByLabelText("Arquivo enviado");
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith("Anexo enviado."),
+    );
     expect(scopeAttachmentApi.begin).toHaveBeenCalledWith("scope", file);
-    expect(screen.getByText("xml")).toBeTruthy();
+    expect(screen.queryByText("Nota Fiscal.XML")).toBeNull();
   });
 
   it("libera a navegação do formulário se o usuário sair da etapa durante um envio", async () => {
@@ -155,7 +158,9 @@ describe("anexos de escopos", () => {
     await waitFor(() => expect(busy).toHaveBeenLastCalledWith(false));
     expect(uploadAttachmentFile).toHaveBeenCalledTimes(2);
     expect(data.mutate).toHaveBeenCalledTimes(1);
-    expect(screen.getAllByLabelText("Arquivo enviado")).toHaveLength(2);
+    expect(toast.success).toHaveBeenCalledWith("2 anexos enviados.");
+    expect(screen.queryByText("Contrato.pdf")).toBeNull();
+    expect(screen.queryByText("Tabela.csv")).toBeNull();
   });
 
   it("aceita drag/drop e repete apenas o arquivo que falhou", async () => {
@@ -209,7 +214,9 @@ describe("anexos de escopos", () => {
     });
     await waitFor(() => expect(retry.hasAttribute("disabled")).toBe(false));
     fireEvent.click(retry);
-    await screen.findByLabelText("Arquivo enviado");
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith("Anexo enviado."),
+    );
     expect(scopeAttachmentApi.complete).toHaveBeenCalledTimes(2);
     expect(scopeAttachmentApi.begin).toHaveBeenCalledTimes(1);
     expect(uploadAttachmentFile).toHaveBeenCalledTimes(1);
@@ -268,7 +275,9 @@ describe("anexos de escopos", () => {
     render(
       <ScopeAttachments scopeId="scope" resource={resource()} inlineUpload />,
     );
-    expect(screen.getByText("Nenhum anexo adicionado.")).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: /Arraste os arquivos/ }),
+    ).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Selecionar arquivos para anexar"), {
       target: {
         files: [new File(["<html>"], "index.html"), new File([], "vazio.pdf")],

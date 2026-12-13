@@ -42,7 +42,7 @@ const icons = {
   responsible: BriefcaseBusiness,
 };
 const colors = {
-  total: "#cc2127",
+  total: "var(--primary)",
   published: "#058759",
   draft: "#c77700",
   archived: "#72798a",
@@ -51,7 +51,7 @@ const colors = {
   linked: "#058759",
   missing: "#c77700",
   created: "#058759",
-  assigned: "#3065bc",
+  assigned: "#b85416",
   responsible: "#8354ad",
 };
 
@@ -162,7 +162,10 @@ export function Indicators({
             <span className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
               <span
                 className="rounded-lg p-1.5"
-                style={{ color, backgroundColor: color + "16" }}
+                style={{
+                  color,
+                  backgroundColor: `color-mix(in srgb, ${color} 10%, transparent)`,
+                }}
               >
                 <Icon size={18} />
               </span>

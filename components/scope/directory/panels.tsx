@@ -43,7 +43,7 @@ const titles = {
 };
 const caption = "grid gap-2 text-sm font-medium";
 const check =
-  "flex items-center gap-2.5 text-sm py-1.5 [&_input]:size-4 [&_input]:shrink-0 [&_input]:accent-action";
+  "flex cursor-pointer items-center gap-2.5 text-sm py-1.5 has-disabled:cursor-not-allowed has-disabled:text-muted-foreground";
 
 export function Choice({
   label,

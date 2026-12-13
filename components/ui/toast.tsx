@@ -1,6 +1,13 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 
 type ToastType = "success" | "error" | "info";
 
@@ -66,7 +73,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                 ? "border-emerald-700 bg-emerald-950 text-emerald-50"
                 : item.type === "error"
                   ? "border-red-700 bg-red-950 text-red-50"
-                  : "border-blue-700 bg-blue-950 text-blue-50"
+                  : "border-zinc-700 bg-zinc-900 text-zinc-50"
             }`}
           >
             <div className="flex items-start justify-between gap-3">

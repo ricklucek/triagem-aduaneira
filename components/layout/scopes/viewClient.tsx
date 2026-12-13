@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft, FileText, Plus } from "lucide-react";
 import { useClient } from "@/lib/api/hooks/use-clients-api";
 import { useAuthSession } from "@/lib/auth/session-storage";
+import { PageLoading } from "@/components/scope/PageLoading";
+import { PageActions, PageAction } from "@/components/ui/page-actions";
 import { Button } from "@/components/ui/button";
 import { cnpj, formatDay, localDay } from "@/components/scope/directory/model";
 
@@ -21,7 +23,7 @@ export default function ClientDetail({ clientId }: { clientId: string }) {
         </Button>
       </div>
     );
-  if (isLoading || !client) return <p className="p-6">Carregando cliente…</p>;
+  if (isLoading || !client) return <PageLoading label="Carregando cliente…" />;
   const edit = user?.role === "admin" || user?.role === "comercial";
   const fields = [
     ["CNPJ", cnpj(client.cnpj)],
@@ -58,22 +60,26 @@ export default function ClientDetail({ clientId }: { clientId: string }) {
           )}
         </div>
         {client.scope_id ? (
-          <Button asChild>
-            <Link href={"/scope/view/" + client.scope_id}>
-              <FileText />
-              Ver escopo
-            </Link>
-          </Button>
+          <PageActions label="Ações do cliente">
+            <PageAction primary asChild>
+              <Link href={"/scope/view/" + client.scope_id}>
+                <FileText />
+                Ver escopo
+              </Link>
+            </PageAction>
+          </PageActions>
         ) : client.has_scope === false ? (
           <div className="flex items-center gap-3">
             <span className="text-sm text-muted-foreground">Sem escopo</span>
             {edit && (
-              <Button asChild>
-                <Link href={"/scope/new?clientId=" + client.id}>
-                  <Plus />
-                  Criar escopo
-                </Link>
-              </Button>
+              <PageActions label="Ações do cliente">
+                <PageAction primary asChild>
+                  <Link href={"/scope/new?clientId=" + client.id}>
+                    <Plus />
+                    Criar escopo
+                  </Link>
+                </PageAction>
+              </PageActions>
             )}
           </div>
         ) : (

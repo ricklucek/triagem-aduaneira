@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import Link from "next/link";
 import ScopeWizard from "@/components/scope/ScopeWizard";
 import { EscopoForm } from "@/domain/scope/types";
+import { PageLoading } from "@/components/scope/PageLoading";
 import { Card, Stack } from "@/components/ui/form-layout";
 import { useScope, useScopeMetadata } from "@/lib/api/hooks/use-scope-api";
 import { scopeApi } from "@/lib/api/services/scopes";
@@ -46,7 +47,7 @@ export default function ScopeDetailPage() {
     await mutate();
   }, [scopeId, mutate]);
 
-  if (loading) return <div style={{ padding: 24 }}>Carregando escopo...</div>;
+  if (loading) return <PageLoading label="Carregando escopo…" />;
   if (scopeError || !draft)
     return <div style={{ padding: 24 }}>Escopo não encontrado.</div>;
 

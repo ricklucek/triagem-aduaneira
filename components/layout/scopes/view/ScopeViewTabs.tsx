@@ -1,79 +1,137 @@
 "use client";
 
+import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-
+import { ChevronDown, LayoutDashboard, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export type ScopeViewTab = {
   id: string;
   label: string;
+  icon: LucideIcon;
   content: React.ReactNode;
 };
 
-export function ScopeViewTabs({ tabs }: { tabs: ScopeViewTab[] }) {
+function useSectionUrl() {
   const pathname = usePathname();
-  const router = useRouter();
-  const searchParams = useSearchParams();
-
-  const requestedTab = searchParams.get("tab");
-  const activeTab = tabs.some((tab) => tab.id === requestedTab)
-    ? requestedTab
-    : tabs[0]?.id;
-
-  function selectTab(tabId: string) {
-    const params = new URLSearchParams(searchParams.toString());
-    params.set("tab", tabId);
-    router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+  const search = useSearchParams();
+  function href(id: string) {
+    const params = new URLSearchParams(search.toString());
+    params.set("tab", id);
+    return pathname + "?" + params.toString();
   }
+  return { href, requested: search.get("tab") };
+}
+
+export function SectionLink({
+  id,
+  children,
+  className,
+}: {
+  id: string;
+  children: React.ReactNode;
+  className?: string;
+}) {
+  const { href } = useSectionUrl();
+  return (
+    <Link replace href={href(id)} className={className}>
+      {children}
+    </Link>
+  );
+}
+
+export function ScopeViewTabs({
+  tabs,
+  summary,
+  counts,
+}: {
+  tabs: ScopeViewTab[];
+  summary: React.ReactNode;
+  counts: Record<string, number | undefined>;
+}) {
+  const { href, requested } = useSectionUrl();
+  const router = useRouter();
+  const active = tabs.find((t) => t.id === requested)?.id ?? "resumo";
+  const items = [
+    { id: "resumo", label: "Resumo", icon: LayoutDashboard },
+    ...tabs,
+  ];
 
   return (
-    <div className="grid gap-5">
-      <div className="sticky top-16 z-10 -mx-4 border-y border-border bg-background/95 px-4 py-3 backdrop-blur print:hidden md:static md:mx-0 md:rounded-xl md:border">
-        <div
-          role="tablist"
-          aria-label="Seções do escopo"
-          className="flex min-w-max gap-2 overflow-x-auto pb-1 md:min-w-0 md:flex-wrap md:overflow-visible md:pb-0"
-        >
-          {tabs.map((tab) => {
-            const selected = tab.id === activeTab;
-
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={selected}
-                aria-controls={`scope-tab-panel-${tab.id}`}
-                className={cn(
-                  "shrink-0 rounded-full border px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  selected
-                    ? "border-action bg-action text-action-foreground shadow-sm"
-                    : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground",
-                )}
-                onClick={() => selectTab(tab.id)}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
+    <div className="grid min-w-0 grid-cols-1 gap-5">
+      <nav
+        aria-label="Seções do escopo"
+        className="sticky top-16 z-10 -mx-4 border-b bg-card px-4 @lg:-mx-6 @lg:px-6 @5xl:-mx-8 @5xl:px-8 print:hidden"
+      >
+        <div className="relative flex items-center py-2 @4xl:hidden">
+          <select
+            aria-label="Seção do escopo"
+            className="h-10 w-full appearance-none truncate rounded-lg border bg-background px-3 pr-9 text-sm font-medium"
+            value={active}
+            onChange={(e) => router.replace(href(e.target.value))}
+          >
+            {items.map(({ id, label }) => (
+              <option key={id} value={id}>
+                {label}
+                {counts[id] != null ? " (" + counts[id] + ")" : ""}
+              </option>
+            ))}
+          </select>
+          <ChevronDown className="pointer-events-none absolute right-3 size-4" />
         </div>
-      </div>
-
+        <div className="hidden grid-cols-[repeat(6,auto)] gap-x-1 gap-y-1 py-2 @4xl:grid @7xl:gap-x-2">
+          {items.map(({ id, label, icon: Icon }) => (
+            <Link
+              key={id}
+              replace
+              href={href(id)}
+              aria-current={id === active ? "page" : undefined}
+              className={cn(
+                "flex min-h-10 items-center gap-1.5 rounded-lg px-1.5 py-2 text-[13px] font-medium transition-colors @5xl:px-2 @5xl:text-sm @7xl:gap-2 @7xl:px-3",
+                id === active
+                  ? "bg-casco-red/10 text-casco-red dark:bg-red-400/15 dark:text-red-300"
+                  : "text-muted-foreground hover:bg-muted hover:text-foreground",
+              )}
+            >
+              <Icon
+                aria-hidden="true"
+                className="hidden size-4 shrink-0 @min-[68rem]:block"
+              />
+              {label}
+              {counts[id] != null && (
+                <span
+                  className="rounded-md bg-muted px-1.5 py-0.5 text-xs tabular-nums"
+                  aria-hidden="true"
+                >
+                  {counts[id]}
+                </span>
+              )}
+            </Link>
+          ))}
+        </div>
+      </nav>
+      {active === "resumo" && (
+        <section aria-label="Resumo do escopo" className="min-w-0 print:hidden">
+          {summary}
+        </section>
+      )}
+      {/* A exportação e a impressão leem todas as seções, inclusive as não selecionadas. */}
       {tabs.map((tab) => (
         <section
           key={tab.id}
-          id={`scope-tab-panel-${tab.id}`}
-          role="tabpanel"
           aria-label={tab.label}
           data-export-tab={tab.label}
           className={cn(
-            "grid gap-4 print:block",
-            tab.id !== activeTab && "hidden print:block",
+            "min-w-0 grid-cols-1 gap-4",
+            tab.id === active ? "grid" : "hidden",
+            tab.id === "anexos"
+              ? "print:hidden rounded-2xl bg-card p-4 @lg:p-6"
+              : "print:block",
           )}
         >
-          <h3 className="mb-3 hidden text-lg font-semibold print:block">
+          <h2 className="mb-3 hidden text-lg font-semibold print:block">
             {tab.label}
-          </h3>
+          </h2>
           {tab.content}
         </section>
       ))}

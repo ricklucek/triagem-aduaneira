@@ -116,7 +116,7 @@ function Cell({ row, k, today }: { row: RecordRow; k: Column; today: string }) {
       <span className="flex items-center gap-2">
         <span
           aria-hidden
-          className="hidden size-7 shrink-0 items-center justify-center rounded-full bg-indigo-500/10 text-xs font-semibold text-indigo-600 @5xl:flex dark:text-indigo-300"
+          className="hidden size-7 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-semibold text-secondary-foreground @5xl:flex"
         >
           {text
             .split(/\s+/)
@@ -144,6 +144,25 @@ type Props = {
 };
 const href = (area: Area, r: RecordRow) =>
   area === "clients" ? "/scope/clients/" + r.id : "/scope/view/" + r.id;
+
+export function PageSelection({
+  items,
+  selected,
+  pick,
+}: Pick<Props, "items" | "selected" | "pick">) {
+  const count = items.filter((row) => selected.has(row.id)).length;
+  return (
+    <input
+      type="checkbox"
+      aria-label="Selecionar esta página"
+      ref={(node) => {
+        if (node) node.indeterminate = count > 0 && count < items.length;
+      }}
+      checked={count > 0 && count === items.length}
+      onChange={() => pick(items)}
+    />
+  );
+}
 
 export function Records({
   area,
@@ -266,15 +285,7 @@ export function Records({
           <thead className="hidden border-y bg-muted/40 text-xs text-muted-foreground @3xl:table-header-group">
             <tr>
               <th className="w-9 pl-4">
-                <input
-                  type="checkbox"
-                  className="size-4 accent-action"
-                  aria-label="Selecionar esta página"
-                  checked={
-                    items.length > 0 && items.every((r) => selected.has(r.id))
-                  }
-                  onChange={() => pick(items)}
-                />
+                <PageSelection items={items} selected={selected} pick={pick} />
               </th>
               {layout.columns.map((k) => {
                 const Icon =
@@ -330,7 +341,6 @@ export function Records({
                   <input
                     aria-label={"Selecionar " + (r.client || r.id)}
                     type="checkbox"
-                    className="size-4 accent-action"
                     checked={selected.has(r.id)}
                     onChange={() => pick([r])}
                   />

@@ -6,6 +6,7 @@ import TemplateScopeWizard from "@/components/scope/TemplateScopeWizard";
 import General from "@/components/scope/General";
 import { escopoFormDefault } from "@/domain/scope/defaults";
 import { DeepPartial, EscopoForm } from "@/domain/scope/types";
+import { PageLoading } from "@/components/scope/PageLoading";
 import { Card, Stack } from "@/components/ui/form-layout";
 import { useScopeMetadata, useScopeTemplate } from "@/lib/api/hooks/use-scope-api";
 import { scopeApi } from "@/lib/api/services/scopes";
@@ -93,7 +94,7 @@ export default function EditScopeTemplatePage() {
   const { data: template, isLoading: loadingTemplate, error } = useScopeTemplate(templateId);
   const { data: metadataResponse, isLoading: loadingMetadata } = useScopeMetadata();
 
-  if (loadingTemplate || loadingMetadata) return <div style={{ padding: 24 }}>Carregando template...</div>;
+  if (loadingTemplate || loadingMetadata) return <PageLoading label="Carregando template…" />;
   if (error || !template) return <div style={{ padding: 24 }}>Template não encontrado.</div>;
 
   return (
