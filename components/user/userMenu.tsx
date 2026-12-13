@@ -7,6 +7,7 @@ import { Button } from "../ui/button";
 import { useCurrentUser } from "@/lib/api/hooks/use-auth";
 import { getIniciais } from "@/utils/functions";
 import Link from "next/link";
+import { HomePreference } from "./home-preference";
 import { clearAuthSession } from "@/lib/auth/session-storage";
 
 const UserMenu = () => {
@@ -23,6 +24,7 @@ const UserMenu = () => {
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
                 <Button
+                    aria-label="Menu da conta"
                     size="lg"
                     variant="ghost"
                     className="px-1 data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground cursor-pointer"
@@ -59,6 +61,7 @@ const UserMenu = () => {
                         </div>
                     </div>
                 </DropdownMenuLabel>
+                {data && <HomePreference key={data.id} user={data} />}
                 <DropdownMenuSeparator />
                 <DropdownMenuGroup>
                     <DropdownMenuItem>

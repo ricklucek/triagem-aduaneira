@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronDown, type LucideIcon } from "lucide-react";
+import { usePathname } from "next/navigation";
+import { ChevronDown, Plus, type LucideIcon } from "lucide-react";
 
 import {
   Collapsible,
@@ -10,6 +11,7 @@ import {
 } from "@/components/ui/collapsible";
 
 import {
+  useSidebar,
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
@@ -46,6 +48,9 @@ export function NavMain({
     url: string;
   };
 }) {
+  const pathname = usePathname();
+  const { setOpenMobile } = useSidebar();
+
   return (
     <SidebarMenu className="gap-2 px-2">
       {items.map((item) => (
@@ -53,9 +58,15 @@ export function NavMain({
           <SidebarMenuButton
             asChild
             tooltip={item.title}
-            className="rounded-2xl px-4 font-semibold text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:rounded-full group-data-[collapsible=icon]:px-0"
+            isActive={pathname === item.url}
+            className="h-10 rounded-lg px-4 text-sidebar-foreground/85 data-[active=true]:shadow-[inset_3px_0_#ff6467] group-data-[collapsible=icon]:justify-center"
           >
-            <Link href={item.url}>
+            <Link
+              href={item.url}
+              aria-label={item.title}
+              aria-current={pathname === item.url ? "page" : undefined}
+              onNavigate={() => setOpenMobile(false)}
+            >
               {item.icon && <item.icon className="size-6 shrink-0" />}
               <span className="group-data-[collapsible=icon]:hidden">
                 {item.title}
@@ -89,7 +100,12 @@ export function NavMain({
                       asChild
                       className="h-fit rounded-xl text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
                     >
-                      <Link href={subItem.url}>{subItem.title}</Link>
+                      <Link
+                        href={subItem.url}
+                        onNavigate={() => setOpenMobile(false)}
+                      >
+                        {subItem.title}
+                      </Link>
                     </SidebarMenuSubButton>
                   </SidebarMenuSubItem>
                 ))}
@@ -101,12 +117,20 @@ export function NavMain({
 
       {action && (
         <SidebarMenuItem className="mt-4">
-          <SidebarMenuButton>
+          <SidebarMenuButton
+            asChild
+            tooltip={action.title}
+            className="h-10 justify-center bg-action font-semibold text-action-foreground hover:bg-action/90 hover:text-action-foreground"
+          >
             <Link
               href={action.url}
-              className="w-full rounded-md bg-action py-2 text-center font-semibold text-action-foreground hover:bg-action/90"
+              aria-label={action.title}
+              onNavigate={() => setOpenMobile(false)}
             >
-              {action.title}
+              <Plus />
+              <span className="group-data-[collapsible=icon]:hidden">
+                {action.title}
+              </span>
             </Link>
           </SidebarMenuButton>
         </SidebarMenuItem>

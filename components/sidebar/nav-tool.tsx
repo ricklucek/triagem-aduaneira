@@ -53,13 +53,14 @@ export function NavTool() {
           <DropdownMenuTrigger asChild>
             <SidebarMenuButton
               size="lg"
-              className="cursor-pointer bg-primary/10"
+              aria-label={`Selecionar ferramenta: ${active.label}`}
+              className="cursor-pointer border border-sidebar-border bg-white/5 group-data-[collapsible=icon]:justify-center"
             >
               <div className="flex items-center gap-2">
-                <div className="text-primary size-8 rounded-full border flex items-center justify-center">
+                <div className="flex size-8 items-center justify-center text-sidebar-foreground group-data-[collapsible=icon]:size-4">
                   <Icon className="size-5" />
                 </div>
-                <div className="flex flex-col text-left leading-tight">
+                <div className="flex flex-col text-left leading-tight group-data-[collapsible=icon]:hidden">
                   <span className="font-semibold text-sidebar-foreground">
                     {active.label}
                   </span>
@@ -68,7 +69,7 @@ export function NavTool() {
                   </span>
                 </div>
               </div>
-              <ChevronsUpDown className="text-sidebar-foreground" />
+              <ChevronsUpDown className="ml-auto text-sidebar-foreground group-data-[collapsible=icon]:hidden" />
             </SidebarMenuButton>
           </DropdownMenuTrigger>
           <DropdownMenuContent
