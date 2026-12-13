@@ -47,11 +47,17 @@ function SummaryCard({
   );
 }
 
-function Detail({ label, value }: { label: string; value?: React.ReactNode }) {
+export function Detail({
+  label,
+  value,
+}: {
+  label: string;
+  value?: React.ReactNode;
+}) {
   return (
     <div className="min-w-0 space-y-1 rounded-xl bg-zinc-100 px-3.5 py-3 dark:bg-white/[0.06]">
       <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
-      <dd className="text-sm font-medium wrap-anywhere">
+      <dd className="text-sm font-medium whitespace-pre-line wrap-anywhere">
         {value || "Não informado"}
       </dd>
     </div>
