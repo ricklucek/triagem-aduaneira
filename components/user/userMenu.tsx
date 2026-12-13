@@ -1,6 +1,6 @@
 'use client';
 
-import { BadgeCheck, Headset, LogOut } from "lucide-react";
+import { BadgeCheck, ChevronDown, Headset, LogOut } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "../ui/dropdown-menu";
 import { Avatar, AvatarFallback } from "../ui/avatar";
 import { Button } from "../ui/button";
@@ -27,19 +27,20 @@ const UserMenu = () => {
                     aria-label="Menu da conta"
                     size="lg"
                     variant="ghost"
-                    className="px-1 data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground cursor-pointer"
+                    className="cursor-pointer gap-2 px-1! data-[state=open]:bg-muted"
                 >
                     <Avatar className="size-8 rounded-full">
-                        <AvatarFallback className="rounded-lg">
+                        <AvatarFallback className="bg-casco-red/10 font-semibold text-casco-red dark:bg-casco-red/25 dark:text-red-200">
                             {getIniciais(data?.nome ?? '')}
                         </AvatarFallback>
                     </Avatar>
-                    <div className="max-w-[150px] hidden sm:flex flex-col gap-1 group-data-[collapsible=icon]:hidden">
-                        <span className="line-clamp-1 text-foreground">
+                    <div className="hidden max-w-40 min-w-0 flex-col gap-0.5 text-left sm:flex">
+                        <span className="truncate font-semibold text-foreground">
                             {data?.nome ?? ''}
                         </span>
-                        <span className="text-xs text-muted-foreground">{data?.setor ?? ''}</span>
+                        <span className="truncate text-xs text-muted-foreground">{data?.setor ?? ''}</span>
                     </div>
+                    <ChevronDown className="hidden size-4 text-muted-foreground sm:block" />
                 </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent

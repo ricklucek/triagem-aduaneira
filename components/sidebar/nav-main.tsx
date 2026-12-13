@@ -52,29 +52,43 @@ export function NavMain({
   const { setOpenMobile } = useSidebar();
 
   return (
-    <SidebarMenu className="gap-2 px-2">
-      {items.map((item) => (
-        <SidebarMenuItem key={item.title}>
-          <SidebarMenuButton
-            asChild
-            tooltip={item.title}
-            isActive={pathname === item.url}
-            className="h-10 rounded-lg px-4 text-sidebar-foreground/85 data-[active=true]:shadow-[inset_3px_0_#ff6467] group-data-[collapsible=icon]:justify-center"
-          >
-            <Link
-              href={item.url}
-              aria-label={item.title}
-              aria-current={pathname === item.url ? "page" : undefined}
-              onNavigate={() => setOpenMobile(false)}
+    <SidebarMenu className="gap-1.5 px-3">
+      {items.map((item) => {
+        const active =
+          pathname === item.url ||
+          pathname.startsWith(item.url + "/") ||
+          (item.url === "/scope/list" &&
+            (pathname.startsWith("/scope/view/") ||
+              pathname === "/scope/bulk-edit"));
+        return (
+          <SidebarMenuItem key={item.title}>
+            <SidebarMenuButton
+              asChild
+              tooltip={item.title}
+              isActive={active}
+              className="h-11 gap-3 rounded-lg px-3 font-medium text-sidebar-foreground/80 data-[active=true]:bg-casco-red data-[active=true]:text-white data-[active=true]:font-semibold group-data-[collapsible=icon]:justify-center [&>svg]:size-[1.125rem]"
             >
-              {item.icon && <item.icon className="size-6 shrink-0" />}
-              <span className="group-data-[collapsible=icon]:hidden">
-                {item.title}
-              </span>
-            </Link>
-          </SidebarMenuButton>
-        </SidebarMenuItem>
-      ))}
+              <Link
+                href={item.url}
+                aria-label={item.title}
+                aria-current={
+                  pathname === item.url
+                    ? "page"
+                    : active
+                      ? "location"
+                      : undefined
+                }
+                onNavigate={() => setOpenMobile(false)}
+              >
+                {item.icon && <item.icon />}
+                <span className="group-data-[collapsible=icon]:hidden">
+                  {item.title}
+                </span>
+              </Link>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        );
+      })}
 
       {settings && (
         <Collapsible defaultOpen>
@@ -120,7 +134,8 @@ export function NavMain({
           <SidebarMenuButton
             asChild
             tooltip={action.title}
-            className="h-10 justify-center bg-action font-semibold text-action-foreground hover:bg-action/90 hover:text-action-foreground"
+            isActive={pathname === action.url}
+            className="h-10 justify-center rounded-lg border border-sidebar-border font-medium text-sidebar-foreground data-[active=true]:bg-casco-red data-[active=true]:text-white group-data-[collapsible=icon]:border-0"
           >
             <Link
               href={action.url}

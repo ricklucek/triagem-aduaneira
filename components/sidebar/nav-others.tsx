@@ -4,6 +4,7 @@ import Link from "next/link";
 import { type LucideIcon } from "lucide-react";
 
 import {
+  useSidebar,
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
@@ -18,17 +19,22 @@ export function NavOthers({
     icon?: LucideIcon;
   }[];
 }) {
+  const { setOpenMobile } = useSidebar();
   return (
-    <SidebarMenu className="gap-2 px-2">
+    <SidebarMenu className="gap-2 px-3">
       {items.map((item) => (
         <SidebarMenuItem key={item.title}>
           <SidebarMenuButton
             asChild
             tooltip={item.title}
-            className="rounded-2xl px-4 font-semibold text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:rounded-full group-data-[collapsible=icon]:px-0"
+            className="h-11 gap-3 rounded-lg px-3 font-medium text-sidebar-foreground/80 group-data-[collapsible=icon]:justify-center [&>svg]:size-[1.125rem]"
           >
-            <Link href={item.url}>
-              {item.icon && <item.icon className="size-6 shrink-0" />}
+            <Link
+              href={item.url}
+              aria-label={item.title}
+              onNavigate={() => setOpenMobile(false)}
+            >
+              {item.icon && <item.icon />}
               <span className="group-data-[collapsible=icon]:hidden">
                 {item.title}
               </span>

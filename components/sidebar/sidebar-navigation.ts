@@ -27,7 +27,7 @@ export const scopeSidebarNavigation: SidebarNavigation = {
         { title: "Histórico", url: "/scope/history", icon: History },
     ],
     action: {
-        title: "Novo Escopo",
+        title: "Novo escopo",
         url: "/scope/new",
     },
 };

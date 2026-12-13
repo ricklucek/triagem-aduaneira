@@ -1,5 +1,5 @@
 import DashboardHeader from '@/components/dashboard/DashboardHeader';
 
 export default function DefaultDashboardHeader() {
-  return <DashboardHeader headerText="Lista de Escopos" />;
+  return <DashboardHeader headerText="Gestão de escopos" />;
 }
