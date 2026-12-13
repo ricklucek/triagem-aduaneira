@@ -1,6 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import {
+  type Dispatch,
+  type SetStateAction,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+import { Building2, MapPin, ReceiptText } from "lucide-react";
+import { FormSection } from "./FormSection";
 import { EscopoForm } from "@/domain/scope/types";
 import {
   Field,
@@ -20,7 +28,7 @@ import { formatCnae } from "@/domain/scope/cnae";
 type Props = {
   form: EscopoForm;
   errors: Record<string, string>;
-  onChange: (next: EscopoForm) => void;
+  onChange: Dispatch<SetStateAction<EscopoForm>>;
   responsaveis: ScopeResponsible[];
   currentScopeId?: string;
   onExistingScopeChange?: (client: ClientApi | null) => void;
@@ -40,62 +48,74 @@ export default function StepSobreEmpresa({
   const [checkingScope, setCheckingScope] = useState(false);
   const [scopeLookupError, setScopeLookupError] = useState<string | null>(null);
   const [existingScopeId, setExistingScopeId] = useState<string | null>(null);
-  const lastFetchedRef = useRef<string>("");
-  const lastScopeCheckedRef = useRef<string>("");
+  const lookupStart = useRef<typeof s | null>(null);
 
   function patch(patchData: Partial<typeof s>) {
-    onChange({ ...form, sobreEmpresa: { ...s, ...patchData } });
+    onChange((current) => ({
+      ...current,
+      sobreEmpresa: { ...current.sobreEmpresa, ...patchData },
+    }));
   }
 
   useEffect(() => {
-    async function lookup() {
-      if (s.cnpj.length !== 14 || lastFetchedRef.current === s.cnpj) return;
-      setLoadingCnpj(true);
-      setLookupError(null);
+    // Voltar à etapa não deve sobrescrever dados que já foram conferidos.
+    const start = lookupStart.current;
+    if (!start || start.cnpj !== s.cnpj) return;
+    let cancelled = false;
+    async function lookup(initial: typeof s) {
       try {
-        const data = await publicApi.lookupCompanyByCnpj(s.cnpj);
-        lastFetchedRef.current = s.cnpj;
-        onChange({
-          ...form,
-          sobreEmpresa: {
-            ...form.sobreEmpresa,
-            razaoSocial: data.razao_social ?? form.sobreEmpresa.razaoSocial,
-            inscricaoEstadual:
-              data.inscricaoEstadual ?? form.sobreEmpresa.inscricaoEstadual,
-            inscricaoMunicipal:
-              data.inscricaoMunicipal ?? form.sobreEmpresa.inscricaoMunicipal,
-            enderecoCompletoEscritorio: `${data.logradouro}, ${data.bairro}, n°${data.numero} - ${data.municipio}/${data.uf} - CEP: ${data.cep}`,
-            enderecoCompletoArmazem: form.sobreEmpresa.enderecoCompletoArmazem,
-            cnaePrincipal:
-              data.cnae_fiscal && data.cnae_fiscal_descricao
-                ? formatCnae(data.cnae_fiscal, data.cnae_fiscal_descricao)
-                : form.sobreEmpresa.cnaePrincipal,
-            cnaeSecundario:
-              data.cnaes_secundarios
-                ?.map((c) => formatCnae(c.codigo, c.descricao))
-                .join("\n") ?? form.sobreEmpresa.cnaeSecundario,
-            regimeTributacao:
-              data.regimeTributacao ?? form.sobreEmpresa.regimeTributacao,
-          },
+        const data = await publicApi.lookupCompanyByCnpj(initial.cnpj);
+        if (cancelled) return;
+        const changes: Partial<typeof s> = {
+          razaoSocial: data.razao_social,
+          inscricaoEstadual: data.inscricaoEstadual,
+          inscricaoMunicipal: data.inscricaoMunicipal,
+          enderecoCompletoEscritorio: `${data.logradouro}, ${data.bairro}, n°${data.numero} - ${data.municipio}/${data.uf} - CEP: ${data.cep}`,
+          cnaePrincipal:
+            data.cnae_fiscal && data.cnae_fiscal_descricao
+              ? formatCnae(data.cnae_fiscal, data.cnae_fiscal_descricao)
+              : undefined,
+          cnaeSecundario: data.cnaes_secundarios
+            ?.map((c) => formatCnae(c.codigo, c.descricao))
+            .join("\n"),
+          regimeTributacao: data.regimeTributacao ?? undefined,
+        };
+        onChange((current) => {
+          if (current.sobreEmpresa.cnpj !== initial.cnpj) return current;
+          const untouched = Object.entries(changes).filter(
+            ([key, value]) =>
+              value != null &&
+              initial[key as keyof typeof s] ===
+                current.sobreEmpresa[key as keyof typeof s],
+          );
+          return {
+            ...current,
+            sobreEmpresa: {
+              ...current.sobreEmpresa,
+              ...Object.fromEntries(untouched),
+            },
+          };
         });
       } catch {
-        setLookupError(
-          "Não foi possível consultar os dados públicos do CNPJ agora.",
-        );
+        if (!cancelled)
+          setLookupError(
+            "Não foi possível consultar os dados públicos do CNPJ agora.",
+          );
       } finally {
-        setLoadingCnpj(false);
+        if (!cancelled) setLoadingCnpj(false);
       }
     }
-    void lookup();
-  }, [form, onChange, s.cnpj]);
+    void lookup(start);
+    return () => {
+      cancelled = true;
+    };
+  }, [onChange, s.cnpj]);
 
   useEffect(() => {
     if (!onExistingScopeChange) return;
     const notifyExistingScopeChange = onExistingScopeChange;
 
     if (s.cnpj.length !== 14) return;
-
-    if (lastScopeCheckedRef.current === s.cnpj) return;
 
     let cancelled = false;
 
@@ -112,7 +132,6 @@ export default function StepSobreEmpresa({
 
         if (cancelled) return;
 
-        lastScopeCheckedRef.current = s.cnpj;
         const clientWithAnotherScope =
           response.items.find(
             (client) =>
@@ -139,167 +158,203 @@ export default function StepSobreEmpresa({
   }, [currentScopeId, onExistingScopeChange, s.cnpj]);
 
   return (
-    <main className="flex flex-col gap-5">
-      <Grid columns={2}>
-        <Field label="Razão Social" required error={errors["razaoSocial"]}>
-          <TextInput
-            invalid={Boolean(errors["razaoSocial"])}
-            value={s.razaoSocial}
-            onChange={(e) => patch({ razaoSocial: e.target.value })}
-          />
-        </Field>
-        <Field label="Nome Resumido" hint="Campo opcional">
-          <TextInput
-            value={s.nomeResumido ?? ""}
-            onChange={(e) => patch({ nomeResumido: e.target.value })}
-          />
-        </Field>
-        <Field
-          label="CNPJ"
-          required
-          error={
-            errors["cnpj"] ??
-            (existingScopeId
-              ? "Este CNPJ já está vinculado a outro escopo."
-              : undefined)
-          }
-          hint={
-            checkingScope
-              ? "Verificando se o cliente já possui escopo..."
-              : scopeLookupError
-                ? scopeLookupError
-                : loadingCnpj
-                  ? "Consultando Receita Federal..."
-                  : (lookupError ??
-                    "Ao concluir 14 dígitos, os dados serão buscados automaticamente.")
-          }
-        >
-          <TextInput
-            invalid={Boolean(errors["cnpj"] || existingScopeId)}
-            value={formatCNPJ(s.cnpj)}
-            onChange={(e) => {
-              const raw = e.target.value.replace(/\D/g, "");
-              if (raw !== s.cnpj) {
-                lastFetchedRef.current = "";
-                lastScopeCheckedRef.current = "";
-                setCheckingScope(false);
-                setScopeLookupError(null);
-                setExistingScopeId(null);
-                onExistingScopeChange?.(null);
+    <div className="grid min-w-0 grid-cols-1 gap-4">
+      <FormSection title="Dados cadastrais" icon={Building2}>
+        <Grid>
+          <Field
+            label="CNPJ"
+            required
+            error={
+              errors["cnpj"] ??
+              (existingScopeId
+                ? "Este CNPJ já está vinculado a outro escopo."
+                : undefined)
+            }
+            hint={
+              checkingScope
+                ? "Verificando se o cliente já possui escopo..."
+                : scopeLookupError
+                  ? scopeLookupError
+                  : loadingCnpj
+                    ? "Consultando Receita Federal..."
+                    : (lookupError ??
+                      (s.cnpj.length < 14
+                        ? "Digite os 14 dígitos para buscar os dados da empresa."
+                        : undefined))
+            }
+          >
+            <TextInput
+              invalid={Boolean(errors["cnpj"] || existingScopeId)}
+              name="cnpj"
+              inputMode="numeric"
+              placeholder="00.000.000/0000-00"
+              value={formatCNPJ(s.cnpj)}
+              onChange={(e) => {
+                const raw = e.target.value.replace(/\D/g, "").slice(0, 14);
+                if (raw !== s.cnpj) {
+                  lookupStart.current =
+                    raw.length === 14 ? { ...s, cnpj: raw } : null;
+                  setLoadingCnpj(raw.length === 14);
+                  setLookupError(null);
+                  setCheckingScope(false);
+                  setScopeLookupError(null);
+                  setExistingScopeId(null);
+                  onExistingScopeChange?.(null);
+                  patch({ cnpj: raw });
+                }
+              }}
+            />
+          </Field>
+          <div data-error-path="responsavelComercial">
+            <ResponsiblePicker
+              label="Responsável comercial"
+              required
+              value={s.responsavelComercial}
+              onChange={(value) => patch({ responsavelComercial: value })}
+              options={responsaveis}
+              filterRoles={["comercial", "admin"]}
+              error={errors["responsavelComercial"]}
+            />
+          </div>
+          <Field label="Razão Social" required error={errors["razaoSocial"]}>
+            <TextInput
+              invalid={Boolean(errors["razaoSocial"])}
+              name="razaoSocial"
+              value={s.razaoSocial}
+              onChange={(e) => patch({ razaoSocial: e.target.value })}
+            />
+          </Field>
+          <Field label="Nome Resumido" hint="Campo opcional">
+            <TextInput
+              name="nomeResumido"
+              value={s.nomeResumido ?? ""}
+              onChange={(e) => patch({ nomeResumido: e.target.value })}
+            />
+          </Field>
+          <Field label="Inscrição Estadual" error={errors["inscricaoEstadual"]}>
+            <TextInput
+              invalid={Boolean(errors["inscricaoEstadual"])}
+              name="inscricaoEstadual"
+              value={s.inscricaoEstadual ?? ""}
+              onChange={(e) => patch({ inscricaoEstadual: e.target.value })}
+            />
+          </Field>
+          <Field label="Inscrição Municipal" hint="Campo opcional">
+            <TextInput
+              name="inscricaoMunicipal"
+              value={s.inscricaoMunicipal ?? ""}
+              onChange={(e) => patch({ inscricaoMunicipal: e.target.value })}
+            />
+          </Field>
+        </Grid>
+      </FormSection>
+      <FormSection title="Endereços" icon={MapPin}>
+        <Grid>
+          <Field
+            label="Endereço completo — escritório"
+            required
+            error={errors["enderecoCompletoEscritorio"]}
+          >
+            <TextInput
+              invalid={Boolean(errors["enderecoCompletoEscritorio"])}
+              name="enderecoCompletoEscritorio"
+              value={s.enderecoCompletoEscritorio}
+              onChange={(e) =>
+                patch({ enderecoCompletoEscritorio: e.target.value })
               }
-              patch({ cnpj: raw });
-            }}
-          />
-        </Field>
-        <Field label="Inscrição Estadual" error={errors["inscricaoEstadual"]}>
-          <TextInput
-            invalid={Boolean(errors["inscricaoEstadual"])}
-            value={s.inscricaoEstadual ?? ""}
-            onChange={(e) => patch({ inscricaoEstadual: e.target.value })}
-          />
-        </Field>
-        <Field label="Inscrição Municipal" hint="Campo opcional">
-          <TextInput
-            value={s.inscricaoMunicipal ?? ""}
-            onChange={(e) => patch({ inscricaoMunicipal: e.target.value })}
-          />
-        </Field>
-        <Field
-          label="Endereço completo — escritório"
-          required
-          error={errors["enderecoCompletoEscritorio"]}
-        >
-          <TextInput
-            invalid={Boolean(errors["enderecoCompletoEscritorio"])}
-            value={s.enderecoCompletoEscritorio}
-            onChange={(e) =>
-              patch({ enderecoCompletoEscritorio: e.target.value })
-            }
-          />
-        </Field>
-        <Field label="Endereço completo — armazém" hint="Campo opcional">
-          <TextInput
-            value={s.enderecoCompletoArmazem ?? ""}
-            onChange={(e) => patch({ enderecoCompletoArmazem: e.target.value })}
-          />
-        </Field>
-        <Field
-          label="CNAEs secundários"
-          hint="Um por linha: 0000-0/00 - Descrição"
-          error={errors["cnaeSecundario"]}
-        >
-          <TextArea
-            invalid={Boolean(errors["cnaeSecundario"])}
-            value={s.cnaeSecundario ?? ""}
-            onChange={(e) => patch({ cnaeSecundario: e.target.value })}
-            className="min-h-32"
-          />
-        </Field>
-        <Field
-          label="CNAE principal"
-          required
-          hint="Formato: 0000-0/00 - Descrição"
-          error={errors["cnaePrincipal"]}
-        >
-          <TextInput
-            invalid={Boolean(errors["cnaePrincipal"])}
-            value={s.cnaePrincipal}
-            onChange={(e) => patch({ cnaePrincipal: e.target.value })}
-          />
-        </Field>
-        <Field
-          label="Regime de tributação"
-          required
-          error={errors["regimeTributacao"]}
-        >
-          <Select
-            invalid={Boolean(errors["regimeTributacao"])}
-            value={s.regimeTributacao}
-            onChange={(e) =>
-              patch({
-                regimeTributacao: e.target.value as typeof s.regimeTributacao,
-              })
-            }
+            />
+          </Field>
+          <Field label="Endereço completo — armazém" hint="Campo opcional">
+            <TextInput
+              name="enderecoCompletoArmazem"
+              value={s.enderecoCompletoArmazem ?? ""}
+              onChange={(e) =>
+                patch({ enderecoCompletoArmazem: e.target.value })
+              }
+            />
+          </Field>
+        </Grid>
+      </FormSection>
+      <FormSection title="Atividade e tributação" icon={ReceiptText}>
+        <Grid>
+          <Field
+            label="Regime de tributação"
+            required
+            error={errors["regimeTributacao"]}
           >
-            <option value="">Selecione</option>
-            <option value="SIMPLES_NACIONAL">Simples Nacional</option>
-            <option value="LUCRO_PRESUMIDO">Lucro Presumido</option>
-            <option value="LUCRO_REAL">Lucro Real</option>
-          </Select>
-        </Field>
-        <Field
-          label="Modalidade Radar"
-          required
-          error={errors["modalidadeRadar"]}
-        >
-          <Select
-            value={s.modalidadeRadar ?? ""}
-            onChange={(e) =>
-              patch({
-                modalidadeRadar: e.target.value as typeof s.modalidadeRadar,
-              })
-            }
+            <Select
+              invalid={Boolean(errors["regimeTributacao"])}
+              name="regimeTributacao"
+              value={s.regimeTributacao}
+              onChange={(e) =>
+                patch({
+                  regimeTributacao: e.target.value as typeof s.regimeTributacao,
+                })
+              }
+            >
+              <option value="">Selecione</option>
+              <option value="SIMPLES_NACIONAL">Simples Nacional</option>
+              <option value="LUCRO_PRESUMIDO">Lucro Presumido</option>
+              <option value="LUCRO_REAL">Lucro Real</option>
+              <option value="LUCRO_PRESUMIDO_OU_REAL">
+                Lucro Presumido ou Real
+              </option>
+            </Select>
+          </Field>
+          <Field
+            label="Modalidade Radar"
+            required
+            error={errors["modalidadeRadar"]}
           >
-            <option value="">Selecione</option>
-            <option value="RADAR_INATIVO">RADAR inativo</option>
-            <option value="RADAR_LIMITADO_50K">
-              RADAR Limitado U$50.000,00 CIF
-            </option>
-            <option value="RADAR_LIMITADO_150K">
-              RADAR Limitado U$150.000,00 CIF
-            </option>
-            <option value="RADAR_ILIMITADO">RADAR ILIMITADO</option>
-          </Select>
-        </Field>
-        <ResponsiblePicker
-          label="Responsável comercial"
-          value={s.responsavelComercial}
-          onChange={(value) => patch({ responsavelComercial: value })}
-          options={responsaveis}
-          filterRoles={["comercial", "admin"]}
-          error={errors["responsavelComercial"]}
-        />
-      </Grid>
-    </main>
+            <Select
+              name="modalidadeRadar"
+              invalid={Boolean(errors["modalidadeRadar"])}
+              value={s.modalidadeRadar ?? ""}
+              onChange={(e) =>
+                patch({
+                  modalidadeRadar: e.target.value as typeof s.modalidadeRadar,
+                })
+              }
+            >
+              <option value="">Selecione</option>
+              <option value="RADAR_INATIVO">RADAR inativo</option>
+              <option value="RADAR_LIMITADO_50K">
+                RADAR Limitado U$50.000,00 CIF
+              </option>
+              <option value="RADAR_LIMITADO_150K">
+                RADAR Limitado U$150.000,00 CIF
+              </option>
+              <option value="RADAR_ILIMITADO">RADAR ILIMITADO</option>
+            </Select>
+          </Field>
+          <Field
+            label="CNAE principal"
+            required
+            hint="Formato: 0000-0/00 - Descrição"
+            error={errors["cnaePrincipal"]}
+          >
+            <TextInput
+              invalid={Boolean(errors["cnaePrincipal"])}
+              name="cnaePrincipal"
+              value={s.cnaePrincipal}
+              onChange={(e) => patch({ cnaePrincipal: e.target.value })}
+            />
+          </Field>
+          <Field
+            label="CNAEs secundários"
+            hint="Um por linha: 0000-0/00 - Descrição"
+            error={errors["cnaeSecundario"]}
+          >
+            <TextArea
+              invalid={Boolean(errors["cnaeSecundario"])}
+              name="cnaeSecundario"
+              value={s.cnaeSecundario ?? ""}
+              onChange={(e) => patch({ cnaeSecundario: e.target.value })}
+              className="min-h-32"
+            />
+          </Field>
+        </Grid>
+      </FormSection>
+    </div>
   );
 }

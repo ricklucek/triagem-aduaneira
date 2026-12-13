@@ -6,6 +6,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import {
@@ -15,8 +16,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { Button } from "@/components/ui/button";
-import { EtapaFormulario, EscopoForm } from "@/domain/scope/types";
+import { EscopoForm } from "@/domain/scope/types";
 import {
   validarEtapa,
   validarFormularioCompleto,
@@ -30,12 +30,24 @@ import StepExportacao from "./StepExportacao";
 import StepServicosExportacao from "./StepServicosExportacao";
 import StepFinanceiro from "./StepFinanceiro";
 import {
-  PageHeader,
-  PrimaryButton,
-  SecondaryButton,
-  StepPills,
-  Toolbar,
-} from "@/components/ui/form-layout";
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  CircleAlert,
+  FilePenLine,
+  Loader2,
+  Save,
+  Send,
+} from "lucide-react";
+import {
+  ActionDivider,
+  PageAction,
+  PageActions,
+} from "@/components/ui/page-actions";
+import { cn } from "@/lib/utils";
+import { formatCNPJ } from "@/utils/format";
+import { ScopeSteps, scopeSteps, type ScopeStep } from "./ScopeSteps";
+import General from "./General";
 import type { ScopeResponsible } from "@/lib/api/types/scope-metadata";
 import {
   useParams,
@@ -49,8 +61,6 @@ import { clientsApi } from "@/lib/api/services/clients";
 import type { ClientApi } from "@/lib/api/types/client-api";
 import { AxiosError } from "@/lib/vendor/axios";
 import { ScopeAttachmentStep } from "./ScopeAttachments";
-
-type ScopeStep = EtapaFormulario | "ANEXOS";
 
 function buildEtapas(data: EscopoForm): ScopeStep[] {
   const etapas: ScopeStep[] = ["SOBRE_EMPRESA", "CONTATOS", "OPERACAO"];
@@ -91,7 +101,8 @@ function getStepForErrorPath(path: string, etapas: ScopeStep[]) {
   return (
     etapas.find((etapa) =>
       STEP_ERROR_PREFIXES[etapa].some(
-        (prefix) => path === prefix || path.startsWith(prefix),
+        (prefix) =>
+          path === prefix.replace(/\.$/, "") || path.startsWith(prefix),
       ),
     ) ?? etapas[0]
   );
@@ -100,7 +111,7 @@ function getStepForErrorPath(path: string, etapas: ScopeStep[]) {
 function getScopedErrorPath(path: string, etapa: ScopeStep) {
   for (const prefix of STEP_ERROR_PREFIXES[etapa]) {
     if (path === prefix || path.startsWith(prefix)) {
-      return path.replace(prefix, "");
+      return path.replace(prefix, "") || path;
     }
   }
 
@@ -113,27 +124,21 @@ function escapeSelectorValue(value: string) {
     : value.replace(/[^a-zA-Z0-9_-]/g, "\\$&");
 }
 
-const STEP_LABELS: Record<ScopeStep, string> = {
-  SOBRE_EMPRESA: "Sobre a Empresa",
-  CONTATOS: "Contatos",
-  OPERACAO: "Operação",
-  IMPORTACAO: "Importação",
-  SERVICOS_IMPORTACAO: "Serviços Importação",
-  EXPORTACAO: "Exportação",
-  SERVICOS_EXPORTACAO: "Serviços Exportação",
-  FINANCEIRO: "Financeiro",
-  ANEXOS: "Anexos (opcional)",
-};
+function withStepPath(path: string, step: ScopeStep) {
+  if (GLOBAL_ERROR_PREFIXES.some((prefix) => path.startsWith(prefix)))
+    return path;
+  const prefix = STEP_ERROR_PREFIXES[step][0];
+  if (!prefix) return path;
+  return path ? prefix + path : prefix.replace(/\.$/, "");
+}
 
 type Props = {
   form: EscopoForm;
   setForm: Dispatch<SetStateAction<EscopoForm>>;
   responsaveis?: ScopeResponsible[];
-  onSave?: (data: EscopoForm) => Promise<void> | void;
-  onPublish?: () => Promise<void> | void;
-  title?: string;
-  subtitle?: string;
-  status?: string;
+  onSave: (data: EscopoForm) => Promise<void> | void;
+  onPublish: () => Promise<void> | void;
+  status: "draft" | "published";
 };
 
 export default function ScopeWizard({
@@ -142,13 +147,17 @@ export default function ScopeWizard({
   responsaveis = [],
   onSave,
   onPublish,
-  title = "Escopos",
+  status,
 }: Props) {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [attachmentsBusy, setAttachmentsBusy] = useState(false);
-  const controlsBusy = saving || attachmentsBusy;
-  const [savedMessage, setSavedMessage] = useState("Não salvo");
+  const [publishing, setPublishing] = useState(false);
+  const controlsBusy = saving || publishing || attachmentsBusy;
+  const [lastSaved, setLastSaved] = useState(form);
+  const [saveError, setSaveError] = useState("");
+  const dirty = form !== lastSaved;
+  const stepHeading = useRef<HTMLHeadingElement>(null);
   const [errorSheetOpen, setErrorSheetOpen] = useState(false);
   const [existingScopeClient, setExistingScopeClient] =
     useState<ClientApi | null>(null);
@@ -170,6 +179,26 @@ export default function ScopeWizard({
   const isLastStep = etapaAtualIndex === etapas.length - 1;
   const isFirstStep = etapaAtualIndex === 0;
   const fieldFromUrl = searchParams.get("field");
+
+  const previousStepRef = useRef(etapaAtual);
+  useEffect(() => {
+    if (previousStepRef.current === etapaAtual) return;
+    previousStepRef.current = etapaAtual;
+    if (!fieldFromUrl) {
+      stepHeading.current?.focus({ preventScroll: true });
+      stepHeading.current?.scrollIntoView({ block: "start" });
+    }
+  }, [etapaAtual, fieldFromUrl]);
+
+  useEffect(() => {
+    if (!dirty) return;
+    function warn(event: BeforeUnloadEvent) {
+      event.preventDefault();
+      event.returnValue = true;
+    }
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
 
   const handleExistingScopeChange = useCallback((client: ClientApi | null) => {
     setExistingScopeClient(client);
@@ -204,14 +233,14 @@ export default function ScopeWizard({
   );
 
   useEffect(() => {
-    if (!fieldFromUrl) return;
+    if (!fieldFromUrl || errorSheetOpen) return;
 
     const scopedPath = getScopedErrorPath(fieldFromUrl, etapaAtual);
     const guess = scopedPath.split(".").at(-1) ?? scopedPath;
     const candidates = [fieldFromUrl, scopedPath, guess].filter(Boolean);
 
     const timeout = window.setTimeout(() => {
-      const target =
+      const field =
         candidates
           .flatMap((candidate) => {
             const escaped = escapeSelectorValue(candidate);
@@ -228,26 +257,27 @@ export default function ScopeWizard({
           document.querySelectorAll<HTMLElement>("[aria-invalid='true']"),
         )[0];
 
-      if (!target) return;
-
-      target.scrollIntoView({ behavior: "smooth", block: "center" });
-      target.focus({ preventScroll: true });
-    }, 150);
+      const target =
+        field?.querySelector<HTMLElement>("button, input, textarea, select") ??
+        field ??
+        stepHeading.current;
+      target?.scrollIntoView({ behavior: "smooth", block: "center" });
+      target?.focus({ preventScroll: true });
+    }, 250);
 
     return () => window.clearTimeout(timeout);
-  }, [etapaAtual, fieldFromUrl]);
+  }, [etapaAtual, fieldFromUrl, errorSheetOpen]);
 
   const persist = useCallback(
-    async (data: EscopoForm, silent = false): Promise<boolean> => {
-      if (!onSave) return true;
-
+    async (data: EscopoForm): Promise<boolean> => {
+      setSaveError("");
       setSaving(true);
       try {
         await onSave(data);
-        setSavedMessage(silent ? "Salvo automaticamente" : "Salvo");
+        setLastSaved(data);
         return true;
       } catch (error) {
-        setSavedMessage("Erro ao salvar");
+        setSaveError("Erro ao salvar");
         if (error instanceof AxiosError && error.status === 409) {
           const conflictShown = await showConflictFromCnpj(data);
           if (!conflictShown) {
@@ -268,30 +298,27 @@ export default function ScopeWizard({
     [onSave, showConflictFromCnpj],
   );
 
-  const navigateToStep = useCallback(
-    (nextStep: ScopeStep, method: "push" | "replace" = "push") => {
-      if (attachmentsBusy) {
-        toast.error("Aguarde o envio dos anexos antes de mudar de etapa.");
-        return;
-      }
-      const q = new URLSearchParams(searchParams.toString());
-      q.set("step", nextStep);
-
-      const url = `${pathname}?${q.toString()}`;
-
-      if (method === "replace") {
-        router.replace(url);
-        return;
-      }
-
-      router.push(url);
-    },
-    [pathname, router, searchParams, attachmentsBusy],
-  );
+  function navigateToStep(nextStep: ScopeStep) {
+    if (controlsBusy || etapaAtual === nextStep) return;
+    const q = new URLSearchParams(searchParams.toString());
+    q.set("step", nextStep);
+    q.delete("field");
+    router.push(`${pathname}?${q.toString()}`, { scroll: false });
+  }
 
   async function proximaEtapa() {
-    const result = etapaAtual === "ANEXOS" ? { ok: true, errors: {} } : validarEtapa(etapaAtual, form);
-    setErrors(result.errors);
+    const result =
+      etapaAtual === "ANEXOS"
+        ? { ok: true, errors: {} }
+        : validarEtapa(etapaAtual, form);
+    setErrors(
+      Object.fromEntries(
+        Object.entries(result.errors).map(([path, message]) => [
+          withStepPath(path, etapaAtual),
+          message,
+        ]),
+      ),
+    );
 
     if (!result.ok) {
       setErrorSheetOpen(true);
@@ -301,21 +328,19 @@ export default function ScopeWizard({
     const nextStep = etapas[etapaAtualIndex + 1];
     if (!nextStep) return;
 
-    setErrors({});
-    const saved = await persist(form, true);
+    const saved = await persist(form);
     if (!saved) return;
-    navigateToStep(nextStep, "push");
+    navigateToStep(nextStep);
   }
 
   function etapaAnterior() {
     const previousStep = etapas[etapaAtualIndex - 1];
     if (!previousStep) return;
 
-    setErrors({});
-    navigateToStep(previousStep, "push");
+    navigateToStep(previousStep);
   }
 
-  async function finalizar() {
+  async function saveValidated() {
     const result = validarFormularioCompleto(form);
     setErrors(result.errors);
 
@@ -324,45 +349,35 @@ export default function ScopeWizard({
       return;
     }
 
-    const ok = await persist(form, true);
-    if (ok) {
-      toast.success("Formulário válido. Rascunho salvo com sucesso.");
-    }
+    return persist(form);
+  }
+
+  async function salvarRascunho() {
+    if (await saveValidated()) toast.success("Rascunho salvo com sucesso.");
   }
 
   async function publicar() {
-    const result = validarFormularioCompleto(form);
-    setErrors(result.errors);
-
-    if (!result.ok) {
-      setErrorSheetOpen(true);
-      return;
-    }
-
-    const saved = await persist(form, true);
-    if (!saved) return;
-
-    if (onPublish) {
-      try {
-        await onPublish();
-        setSavedMessage("Publicado");
-        toast.success("Escopo publicado com sucesso.");
-      } catch (error) {
-        setSavedMessage("Erro ao publicar");
-        if (error instanceof AxiosError && error.status === 409) {
-          const conflictShown = await showConflictFromCnpj(form);
-          if (!conflictShown) {
-            toast.error("Este cliente já possui um escopo.");
-          }
-        } else {
-          toast.error(
-            error instanceof Error
-              ? error.message
-              : "Não foi possível publicar o escopo.",
-          );
+    if (!(await saveValidated())) return;
+    setPublishing(true);
+    try {
+      await onPublish();
+      toast.success("Escopo publicado com sucesso.");
+    } catch (error) {
+      setSaveError("Erro ao publicar");
+      if (error instanceof AxiosError && error.status === 409) {
+        const conflictShown = await showConflictFromCnpj(form);
+        if (!conflictShown) {
+          toast.error("Este cliente já possui um escopo.");
         }
-        return;
+      } else {
+        toast.error(
+          error instanceof Error
+            ? error.message
+            : "Não foi possível publicar o escopo.",
+        );
       }
+      setPublishing(false);
+      return;
     }
     router.replace("/scope/list");
   }
@@ -378,33 +393,27 @@ export default function ScopeWizard({
   }
 
   const errorEntries = Object.entries(errors);
-  const scopedErrors = useMemo(() => {
-    const prefixes = STEP_ERROR_PREFIXES[etapaAtual];
-    const map: Record<string, string> = {};
-    const hasGlobalPrefix = (path: string) =>
-      GLOBAL_ERROR_PREFIXES.some((prefix) => path.startsWith(prefix));
-
-    for (const [path, message] of errorEntries) {
-      let matched = false;
-      for (const prefix of prefixes) {
-        if (path === prefix || path.startsWith(prefix)) {
-          map[path.replace(prefix, "")] = message;
-          matched = true;
-          break;
-        }
-      }
-
-      if (!matched && !hasGlobalPrefix(path)) {
-        map[path] = message;
-      }
-    }
-    return map;
-  }, [errorEntries, etapaAtual]);
+  const issues = new Set(
+    errorEntries.map(([path]) => getStepForErrorPath(path, etapas)),
+  );
+  const scopedErrors = Object.fromEntries(
+    errorEntries
+      .filter(([path]) => getStepForErrorPath(path, etapas) === etapaAtual)
+      .map(([path, message]) => [
+        getScopedErrorPath(path, etapaAtual),
+        message,
+      ]),
+  );
 
   function renderEtapa() {
     switch (etapaAtual) {
       case "ANEXOS":
-        return <ScopeAttachmentStep scopeId={scopeId} onBusyChange={setAttachmentsBusy} />;
+        return (
+          <ScopeAttachmentStep
+            scopeId={scopeId}
+            onBusyChange={setAttachmentsBusy}
+          />
+        );
 
       case "SOBRE_EMPRESA":
         return (
@@ -419,9 +428,7 @@ export default function ScopeWizard({
         );
 
       case "CONTATOS":
-        return (
-          <StepContatos form={form} errors={errors} onChange={setForm} />
-        );
+        return <StepContatos form={form} errors={errors} onChange={setForm} />;
 
       case "OPERACAO":
         return (
@@ -481,54 +488,167 @@ export default function ScopeWizard({
     }
   }
 
+  const company = form.sobreEmpresa;
+  const { icon: StepIcon, label } = scopeSteps[etapaAtual];
+  const savedMessage = publishing
+    ? "Publicando..."
+    : saving
+      ? "Salvando..."
+      : saveError || (dirty ? "Alterações não salvas" : "Salvo");
+  const SaveIcon =
+    publishing || saving
+      ? Loader2
+      : saveError
+        ? CircleAlert
+        : dirty
+          ? FilePenLine
+          : Check;
+
   return (
-    <div className="pb-10">
-      <PageHeader
-        title={title}
-        subtitle={`${saving ? "Salvando..." : savedMessage}`}
-      />
+    <div className="@container min-w-0 w-full bg-muted/30">
+      <div className="mx-auto flex min-h-[calc(100dvh-4rem)] max-w-[1800px] flex-col gap-5">
+        <div className="flex items-start gap-4 bg-card p-4 @lg:p-6 @5xl:px-8">
+          <div className="hidden rounded-2xl bg-casco-red/10 p-3.5 text-primary @lg:block">
+            <FilePenLine className="size-6" />
+          </div>
+          <div className="min-w-0 flex-1 space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 className="font-heading text-xl font-bold tracking-tight wrap-anywhere @lg:text-2xl">
+                {company.razaoSocial?.trim() || "Novo escopo"}
+              </h1>
+              <span
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold",
+                  status === "published"
+                    ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                    : "bg-amber-500/10 text-amber-700 dark:text-amber-300",
+                )}
+              >
+                <span className="size-1.5 rounded-full bg-current" />
+                {status === "published" ? "Publicado" : "Rascunho"}
+              </span>
+            </div>
+            {company.nomeResumido && (
+              <p className="text-sm font-medium wrap-anywhere text-muted-foreground">
+                {company.nomeResumido}
+              </p>
+            )}
+            {company.cnpj && (
+              <p className="text-sm tabular-nums text-muted-foreground">
+                CNPJ {formatCNPJ(company.cnpj)}
+              </p>
+            )}
+          </div>
+        </div>
 
-      <StepPills
-        steps={etapas.map((e) => STEP_LABELS[e])}
-        currentIndex={etapaAtualIndex}
-        onSelect={(index) => navigateToStep(etapas[index])}
-      />
-
-      <div style={{ marginBottom: 20 }}>{renderEtapa()}</div>
+        <div className="grid flex-1 grid-cols-1 content-start items-start gap-4 px-3 @lg:px-6 @4xl:grid-cols-[minmax(0,1fr)_15rem] @4xl:gap-5 @5xl:px-8">
+          <ScopeSteps
+            steps={etapas}
+            current={etapaAtual}
+            onSelect={navigateToStep}
+            disabled={controlsBusy}
+            issues={issues}
+          />
+          <div className="min-w-0 rounded-2xl bg-card p-4 @lg:p-5 @4xl:order-first @5xl:p-6">
+            <h2
+              ref={stepHeading}
+              tabIndex={-1}
+              className={cn(
+                "flex scroll-mt-48 items-center gap-2.5 text-lg font-semibold outline-none @4xl:scroll-mt-24",
+                etapaAtual === "ANEXOS" ? "sr-only" : "mb-5",
+              )}
+            >
+              <StepIcon className="size-5 text-primary" />
+              {label}
+            </h2>
+            <fieldset
+              disabled={saving || publishing}
+              className="grid min-w-0 grid-cols-1 gap-4 disabled:opacity-75"
+            >
+              {renderEtapa()}
+              {isFirstStep && <General form={form} onChange={setForm} />}
+            </fieldset>
+          </div>
+        </div>
+        <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-2 border-t bg-card px-3 py-3 @lg:px-6 @5xl:px-8">
+          <span
+            role="status"
+            className={cn(
+              "flex items-center gap-1.5 text-xs font-medium @lg:text-sm",
+              saveError ? "text-destructive" : "text-muted-foreground",
+            )}
+          >
+            <SaveIcon
+              className={cn("size-4", (saving || publishing) && "animate-spin")}
+            />
+            {savedMessage}
+          </span>
+          <PageActions label="Ações do escopo" className="ml-auto">
+            {!isFirstStep && (
+              <PageAction
+                onClick={etapaAnterior}
+                disabled={controlsBusy}
+                aria-label="Anterior"
+                title="Anterior"
+              >
+                <ArrowLeft />
+                <span className="hidden @lg:inline">Anterior</span>
+              </PageAction>
+            )}
+            <PageAction
+              onClick={salvarRascunho}
+              disabled={controlsBusy}
+              aria-label="Salvar rascunho"
+              title="Salvar rascunho"
+            >
+              <Save /> Salvar<span className="hidden @md:inline">rascunho</span>
+            </PageAction>
+            <ActionDivider />
+            {isLastStep ? (
+              <PageAction primary onClick={publicar} disabled={controlsBusy}>
+                Publicar <Send />
+              </PageAction>
+            ) : (
+              <PageAction
+                primary
+                onClick={proximaEtapa}
+                disabled={controlsBusy}
+              >
+                Próximo <ArrowRight />
+              </PageAction>
+            )}
+          </PageActions>
+        </div>
+      </div>
 
       <Sheet open={errorSheetOpen} onOpenChange={setErrorSheetOpen}>
-        <SheetContent side="right" className="w-full max-w-xl overflow-y-auto">
-          <SheetHeader>
-            <SheetTitle>Erros do formulário</SheetTitle>
+        <SheetContent
+          side="right"
+          className="w-full gap-0 overflow-y-auto bg-card sm:max-w-md"
+        >
+          <SheetHeader className="border-b p-5 pr-10">
+            <SheetTitle>Pendências do escopo</SheetTitle>
             <SheetDescription>
-              Revise os campos abaixo e use o botão para navegar até o ponto com
-              erro.
+              Selecione uma pendência para abrir a etapa correspondente.
             </SheetDescription>
           </SheetHeader>
-
-          <div className="mt-6 grid gap-3">
-            {errorEntries.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                Nenhum erro encontrado no momento.
-              </p>
-            ) : (
-              errorEntries.map(([path, message]) => (
-                <div key={path} className="rounded-xl border p-4">
-                  <p className="text-sm font-semibold">{path}</p>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    {message}
-                  </p>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="mt-3"
-                    onClick={() => focusErrorAt(path)}
-                  >
-                    Ir para o campo
-                  </Button>
-                </div>
-              ))
-            )}
+          <div className="grid gap-3 p-5">
+            {errorEntries.map(([path, message]) => (
+              <button
+                key={path}
+                type="button"
+                className="flex items-center justify-between gap-3 rounded-xl bg-muted/60 p-4 text-left hover:bg-muted"
+                onClick={() => focusErrorAt(path)}
+              >
+                <span className="grid gap-1 text-sm wrap-anywhere">
+                  <span className="font-semibold text-action">
+                    {scopeSteps[getStepForErrorPath(path, etapas)].label}
+                  </span>
+                  {message}
+                </span>
+                <ArrowRight className="size-4 shrink-0" />
+              </button>
+            ))}
           </div>
         </SheetContent>
       </Sheet>
@@ -539,49 +659,6 @@ export default function ScopeWizard({
         onOpenChange={setExistingScopeDialogOpen}
         onOpenScope={(existingScopeId) =>
           router.push(`/scope/view/${existingScopeId}`)
-        }
-      />
-
-      <Toolbar
-        left={
-          !isFirstStep ? (
-            <SecondaryButton
-              type="button"
-              onClick={etapaAnterior}
-              disabled={controlsBusy}
-            >
-              Anterior
-            </SecondaryButton>
-          ) : (
-            <div />
-          )
-        }
-        right={
-          <div style={{ display: "flex", gap: 8 }}>
-            {isLastStep ? (
-              <PrimaryButton type="button" onClick={publicar} disabled={controlsBusy}>
-                Publicar
-              </PrimaryButton>
-            ) : (
-              <>
-                <SecondaryButton
-                  type="button"
-                  onClick={finalizar}
-                  disabled={controlsBusy}
-                >
-                  Salvar rascunho
-                </SecondaryButton>
-
-                <PrimaryButton
-                  type="button"
-                  onClick={proximaEtapa}
-                  disabled={controlsBusy}
-                >
-                  Próximo
-                </PrimaryButton>
-              </>
-            )}
-          </div>
         }
       />
     </div>

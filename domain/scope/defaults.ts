@@ -13,7 +13,7 @@ export const escopoFormDefault: EscopoForm = {
     cnaeSecundario: "",
     regimeTributacao: "SIMPLES_NACIONAL",
     responsavelComercial: "",
-    modalidadeRadar: "RADAR_INATIVO"
+    modalidadeRadar: "RADAR_INATIVO",
   },
 
   contatos: [
@@ -32,16 +32,18 @@ export const escopoFormDefault: EscopoForm = {
   servicos: {},
 
   financeiro: {
-    preferencia: "TRANSFERECIA",
-    dadosBancariosClienteDevolucaoSaldo: [{
-      banco: "",
-      agencia: "",
-      conta: "",
-    }],
+    preferencia: "TRANSFERENCIA",
+    dadosBancariosClienteDevolucaoSaldo: [
+      {
+        banco: "",
+        agencia: "",
+        conta: "",
+      },
+    ],
     observacoesFinanceiro: "",
   },
 
   geral: {
-    descricao: ""
-  }
+    descricao: "",
+  },
 };

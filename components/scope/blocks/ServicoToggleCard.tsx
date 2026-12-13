@@ -15,18 +15,19 @@ export default function ServicoToggleCard({
   children?: React.ReactNode;
 }) {
   return (
-    <Card className="overflow-hidden">
+    <Card className="min-w-0 gap-0 overflow-hidden border-0 bg-zinc-100 p-3 shadow-none dark:bg-white/[0.06]">
       <ToggleHeader title={title} checked={checked} onChange={onToggle} />
 
       <div
+        inert={!checked}
         className={[
           "grid transition-all duration-300 ease-in-out",
           checked
-            ? "grid-rows-[1fr] opacity-100 mt-4"
+            ? "grid-rows-[1fr] opacity-100"
             : "grid-rows-[0fr] opacity-0 mt-0",
         ].join(" ")}
       >
-        <div className="overflow-hidden">
+        <div className="min-w-0 gap-0 overflow-hidden border-0 bg-zinc-100 p-3 shadow-none dark:bg-white/[0.06]">
           <Divider />
           <Stack>{children}</Stack>
         </div>

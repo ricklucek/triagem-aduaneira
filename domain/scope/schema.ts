@@ -712,8 +712,8 @@ export const EscopoSchema = z
     }),
     financeiro: z.object({
       preferencia: z
-        .enum(["TRANSFERECIA", "BOLETO", "PIX"])
-        .default("TRANSFERECIA"),
+        .enum(["TRANSFERENCIA", "TRANSFERECIA", "BOLETO", "PIX"])
+        .default("TRANSFERENCIA"),
       dadosBancariosClienteDevolucaoSaldo: z
         .array(ContaBancariaSchema)
         .default([]),
