@@ -2,7 +2,6 @@ import type {
   ListScopesParams,
   ListScopesResult,
   PublishResult,
-  ScopeVersion,
 } from "@/data/scope/ScopeRepo";
 import type { DeepPartial, EscopoForm } from "@/domain/scope/types";
 import type { ScopeMetadataResponse } from "@/lib/api/types/scope-metadata";
@@ -11,6 +10,12 @@ export type ScopeStatus = "draft" | "published" | "archived";
 export interface ScopeDetailResponse {
   id: string;
   client_id?: string | null;
+  client?: { razao_social: string; nome_resumido?: string | null; cnpj: string } | null;
+  version?: number | null;
+  created_at?: string | null;
+  updated_at?: string | null;
+  last_published_at?: string | null;
+  responsible_user?: { id: string; nome: string; setor?: string | null } | null;
   draft: EscopoForm;
   created_by: {
     id: string;
@@ -62,7 +67,12 @@ export interface SaveScopeDraftPayload {
   draft: EscopoForm;
 }
 
-export type ScopeVersionsResponse = ScopeVersion[];
+export type ScopeVersionsResponse = Array<{
+  id: string;
+  version_number: number;
+  created_at: string;
+  created_by_id: string;
+}>;
 
 export interface ScopeSummaryApi {
   id: string;

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   CheckCircle2,
@@ -14,7 +14,6 @@ import {
   Loader2,
   RotateCw,
   X,
-  UploadCloud,
 } from "lucide-react";
 import { ScopeAttachments } from "@/components/scope/ScopeAttachments";
 import { useScopeAttachments } from "@/lib/api/hooks/use-scope-attachments";
@@ -26,8 +25,16 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
-import { formatCNPJ } from "@/utils/format";
-import { ResponsibleShow } from "@/components/ResponsibleShow";
+import type { ScopeDetailResponse } from "@/lib/api/types/scope-api";
+import type { ScopeResponsible } from "@/lib/api/types/scope-metadata";
+import { ScopeHeading } from "./view/ScopeHeading";
+import { ContactList, ScopeSummary } from "./view/ScopeSummary";
+import {
+  companyOf,
+  contactsOf,
+  displayLabel,
+  paymentLabel,
+} from "./view/scope-display";
 import { useOrganizationSettingsByKey } from "@/lib/api/hooks/use-dashboards";
 import { ScopeViewTabs } from "./view/ScopeViewTabs";
 import { HighlightField } from "./view/HighlightField";
@@ -161,18 +168,12 @@ const freightResponsibleLabel = (value?: string | null) => {
   return value;
 };
 
-const MODAL_LOCAL_LABEL: Record<string, string> = {
-  AEREO: "Aéreo",
-  MARITIMO: "Marítimo",
-  RODOVIARIO: "Rodoviário",
-};
-
 const modalLocalList = (v?: Array<string | null> | null) =>
   !v?.length
     ? null
     : v
         .filter((modal): modal is string => Boolean(modal))
-        .map((modal) => MODAL_LOCAL_LABEL[modal] ?? modal)
+        .map(displayLabel)
         .join(", ");
 
 const urfLocationList = (v?: Array<string | null> | null) =>
@@ -241,28 +242,34 @@ function Field({
       ? `${rawText?.slice(0, previewChars).trimEnd()}...`
       : rawText;
 
-  const border =
-    rawText === "SIM"
-      ? "border-emerald-300"
-      : rawText === "NAO"
-        ? "border-red-300"
-        : "border-border";
-
   return (
     <div
       data-export-field
       data-export-label={label}
       data-export-value={exportValue ?? rawText ?? undefined}
-      className={`inline-block w-full break-inside-avoid rounded-xl border bg-background ${border} p-3 align-top shadow-sm`}
+      className="min-w-0 break-inside-avoid py-1"
     >
       {label ? (
-        <p className="mb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+        <p className="mb-1 text-xs font-medium text-muted-foreground">
           {label}
         </p>
       ) : null}
 
-      <div className="text-sm font-medium whitespace-pre-line wrap-break-word text-wrap">
-        {isPlainText ? visibleText : value}
+      <div className="text-sm font-medium whitespace-pre-line wrap-anywhere">
+        {shouldCollapse ? (
+          <>
+            <span className="print:hidden">{visibleText}</span>
+            <span className="hidden print:inline">{rawText}</span>
+          </>
+        ) : rawText === "SIM" ? (
+          <span className="text-emerald-700 dark:text-emerald-300">Sim</span>
+        ) : rawText === "NAO" ? (
+          "Não"
+        ) : rawText === "CASO_A_CASO" ? (
+          "Caso a caso"
+        ) : (
+          value
+        )}
       </div>
 
       {shouldCollapse ? (
@@ -291,9 +298,10 @@ function PasswordField({ password }: { password?: string | null }) {
       exportValue="Não incluída na exportação por segurança"
       value={
         <div className="flex items-center justify-between gap-3">
-          <span className="min-w-0 break-all font-mono">
+          <span className="min-w-0 break-all font-mono print:hidden">
             {visible ? password : "••••••••"}
           </span>
+          <span className="hidden print:inline">••••••••</span>
           <Button
             type="button"
             variant="ghost"
@@ -332,7 +340,7 @@ function ThirdPartyFreightProvidersView({
 }) {
   if (!providers?.length) {
     return (
-      <div className="md:col-span-2">
+      <div className="col-span-full">
         <Field
           label="Prestadores terceiros"
           value="Nenhum prestador cadastrado"
@@ -342,7 +350,7 @@ function ThirdPartyFreightProvidersView({
   }
 
   return (
-    <div className="grid gap-3 md:col-span-2">
+    <div className="grid gap-3 col-span-full">
       {providers.map((provider, index) => (
         <Card key={index} className="gap-3 border-border bg-muted/20 p-4">
           <div>
@@ -376,7 +384,7 @@ function ThirdPartyFreightProvidersView({
             <Field label="Contato" value={text(provider.contato)} />
             <Field label="Login" value={text(provider.login)} />
             <PasswordField password={provider.senha} />
-            <div className="md:col-span-2">
+            <div className="col-span-full">
               <HighlightField
                 label="Observações"
                 value={text(provider.observacoes)}
@@ -407,12 +415,10 @@ function TitleField({
       data-export-value={
         exportValue ?? (typeof value === "string" ? value : undefined)
       }
-      className="w-full col-span-2 flex flex-col gap-2"
+      className="col-span-full flex min-w-0 flex-col gap-2"
     >
-      <div className="p-3 flex flex-row items-center gap-5">
-        <p className="mb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-          {label}
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm font-semibold">{label}</p>
         <div className="text-sm font-medium wrap-break-word whitespace-pre-line text-wrap">
           {value}
         </div>
@@ -423,7 +429,11 @@ function TitleField({
 }
 
 function Grid({ children }: { children: React.ReactNode }) {
-  return <div className="grid gap-3 md:grid-cols-2">{children}</div>;
+  return (
+    <div className="grid min-w-0 grid-cols-1 gap-x-6 gap-y-3 @md/section:grid-cols-2">
+      {children}
+    </div>
+  );
 }
 
 function ViewCard({
@@ -434,9 +444,12 @@ function ViewCard({
   children: React.ReactNode;
 }) {
   return (
-    <Card data-export-section={title} className="p-4 md:p-5">
-      <h4 className="mb-4 text-sm font-semibold">{title}</h4>
-      <div className="grid gap-4">{children}</div>
+    <Card
+      data-export-section={title}
+      className="@container/section min-w-0 gap-0 rounded-2xl px-5 py-0 shadow-xs"
+    >
+      <h2 className="border-b py-4 text-base font-semibold">{title}</h2>
+      <div className="grid min-w-0 grid-cols-1 gap-4 py-4">{children}</div>
     </Card>
   );
 }
@@ -596,7 +609,7 @@ function FederalTaxesView({
         />
       </Grid>
 
-      <div className="grid gap-3 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 @md/section:grid-cols-2">
         <FederalTaxItem title="II" tax={impostosFederais.ii} />
         <FederalTaxItem title="IPI" tax={impostosFederais.ipi} />
         <FederalTaxItem title="PIS" tax={impostosFederais.pis} />
@@ -724,12 +737,12 @@ function PrepostoCatalogDetails({ service }: { service: PrepostoService }) {
       />
 
       {credentials.length > 0 ? (
-        <div className="grid gap-3 md:col-span-2">
+        <div className="grid gap-3 col-span-full">
           <TitleField
             label="Despachantes credenciados"
             value={`${credentials.length} cadastrado${credentials.length === 1 ? "" : "s"}`}
           />
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 @md/section:grid-cols-2">
             {credentials.map((credential) => (
               <Card
                 key={credential.id}
@@ -1052,7 +1065,7 @@ function ImportCustomsServicesView({
       </ServiceBlock>
 
       {services.regimeEspecial?.length ? (
-        <div className="grid gap-3 md:col-span-2">
+        <div className="grid gap-3 col-span-full">
           <TitleField label="Regimes especiais" value="Cadastrados" />
           {services.regimeEspecial.map((regime, index) => (
             <Field
@@ -1195,7 +1208,7 @@ function ExportCustomsServicesView({
       </ServiceBlock>
 
       {services.regimeEspecial?.length ? (
-        <div className="grid gap-3 md:col-span-2">
+        <div className="grid gap-3 col-span-full">
           <TitleField label="Regimes especiais" value="Cadastrados" />
           {services.regimeEspecial.map((regime, index) => (
             <Field
@@ -1211,14 +1224,26 @@ function ExportCustomsServicesView({
 }
 
 function ScopeDetails({
-  scope,
-  versionLabel,
+  record,
+  responsaveis,
   attachments,
+  attachmentCount,
 }: {
-  scope: EscopoForm;
-  versionLabel: string;
-  attachments?: React.ReactNode;
+  record: ScopeDetailResponse;
+  responsaveis: ScopeResponsible[];
+  attachments: React.ReactNode;
+  attachmentCount?: number;
 }) {
+  const { draft } = record;
+  const scope = {
+    ...draft,
+    sobreEmpresa: draft.sobreEmpresa ?? {},
+    operacao: { ...draft.operacao, tipos: draft.operacao?.tipos ?? [] },
+    servicos: draft.servicos ?? {},
+    financeiro: draft.financeiro ?? {},
+  };
+  const company = companyOf(record);
+  const contacts = contactsOf(scope);
   const importacao = scope.operacao.importacao;
   const exportacao = scope.operacao.exportacao;
   const importServices = scope.servicos.importacao;
@@ -1226,7 +1251,6 @@ function ScopeDetails({
   const showImport = scope.operacao.tipos.includes("IMPORTACAO");
   const showExport = scope.operacao.tipos.includes("EXPORTACAO");
 
-  const { data: metadataResponse } = useScopeMetadata();
   const { data: salarioMinimoData } = useOrganizationSettingsByKey(
     "salario_minimo_vigente",
   );
@@ -1234,24 +1258,34 @@ function ScopeDetails({
     "dados_bancarios_casco",
   );
 
-  const responsaveis = metadataResponse?.responsaveis ?? [];
   const salarioMinimo = salarioMinimoData?.valor;
   const ctaBancariaCasco = ctaBancariaData ?? {};
-  const paymentPreference = scope.financeiro.preferencia as string | undefined;
-
+  const payment = paymentLabel(scope.financeiro.preferencia);
+  const people = new Map(
+    responsaveis.map((person) => [person.id, person.nome]),
+  );
   const responsibleNames = (ids?: string[] | null) =>
     list(
-      (ids ?? []).map(
-        (id) =>
-          responsaveis.find((responsavel) => responsavel.id === id)?.nome ?? id,
+      [...new Set(ids ?? [])].map(
+        (id) => people.get(id) ?? "Usuário indisponível",
       ),
     );
+  const manager =
+    record.responsible_user?.nome ||
+    people.get(scope.sobreEmpresa.responsavelComercial) ||
+    "Não informado";
 
   const operationCards = (
     importContent: React.ReactNode,
     exportContent: React.ReactNode,
   ) => (
-    <div className="grid gap-4 xl:grid-cols-2">
+    <div
+      className={
+        showImport && showExport
+          ? "grid grid-cols-1 items-start gap-4 @5xl:grid-cols-2"
+          : "grid grid-cols-1 gap-4"
+      }
+    >
       {showImport ? (
         <ViewCard title="Importação">{importContent}</ViewCard>
       ) : null}
@@ -1267,31 +1301,10 @@ function ScopeDetails({
   const tabs = [
     {
       id: "dados-cliente",
-      label: "Dados do cliente",
+      label: "Contatos",
       content: (
         <ViewCard title="Contatos">
-          <div className="grid gap-4">
-            {scope.contatos?.length ? (
-              scope.contatos.map((contato, index) => (
-                <Card key={index} className="gap-3 bg-muted/20 p-4">
-                  <h5 className="text-sm font-semibold">
-                    {"Contato " + (index + 1)}
-                  </h5>
-                  <Grid>
-                    <Field label="Nome" value={text(contato.nome)} />
-                    <Field label="E-mail" value={text(contato.email)} />
-                    <Field
-                      label="Cargo / departamento"
-                      value={text(contato.cargoDepartamento)}
-                    />
-                    <Field label="Telefone" value={text(contato.telefone)} />
-                  </Grid>
-                </Card>
-              ))
-            ) : (
-              <EmptyState>Nenhum contato cadastrado.</EmptyState>
-            )}
-          </div>
+          <ContactList contacts={contacts} />
         </ViewCard>
       ),
     },
@@ -1312,15 +1325,9 @@ function ScopeDetails({
 
           <ViewCard title="Dados cadastrais">
             <Grid>
-              <Field
-                label="Razão social"
-                value={text(scope.sobreEmpresa.razaoSocial)}
-              />
-              <Field
-                label="Nome resumido"
-                value={text(scope.sobreEmpresa.nomeResumido)}
-              />
-              <Field label="CNPJ" value={formatCNPJ(scope.sobreEmpresa.cnpj)} />
+              <Field label="Razão social" value={company.name} />
+              <Field label="Nome resumido" value={company.alias} />
+              <Field label="CNPJ" value={company.document} />
               <Field
                 label="Inscrição estadual"
                 value={text(scope.sobreEmpresa.inscricaoEstadual)}
@@ -1347,15 +1354,15 @@ function ScopeDetails({
               />
               <Field
                 label="Regime de tributação"
-                value={text(scope.sobreEmpresa.regimeTributacao)}
+                value={displayLabel(scope.sobreEmpresa.regimeTributacao)}
               />
               <Field
                 label="Modalidade RADAR"
-                value={text(scope.sobreEmpresa.modalidadeRadar)}
+                value={displayLabel(scope.sobreEmpresa.modalidadeRadar)}
               />
               <Field
                 label="Tipos de operação"
-                value={list(scope.operacao.tipos)}
+                value={list(scope.operacao.tipos.map(displayLabel))}
               />
             </Grid>
           </ViewCard>
@@ -1469,6 +1476,11 @@ function ScopeDetails({
       label: "Tributos",
       content: (
         <div className="grid gap-4">
+          {!(showImport && importacao) && !(showExport && exportacao) && (
+            <ViewCard title="Tributos">
+              <EmptyState>Nenhuma operação cadastrada.</EmptyState>
+            </ViewCard>
+          )}
           {showImport && importacao ? (
             <NcmView
               title="NCMs da importação"
@@ -1513,7 +1525,7 @@ function ScopeDetails({
                 ) : null}
               </Grid>
 
-              <div className="grid gap-3 md:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 @md/section:grid-cols-2">
                 {Object.entries(importacao.icms?.porDestinacao ?? {})
                   .filter(
                     ([destinacao, detalhe]) =>
@@ -1555,19 +1567,46 @@ function ScopeDetails({
     },
     {
       id: "comercial-casco",
-      label: "Comercial CASCO",
+      label: "Equipe",
       content: (
-        <ViewCard title="Comercial CASCO responsável">
+        <ViewCard title="Equipe responsável">
           <Grid>
+            <Field label="Responsável comercial" value={manager} />
             <Field
-              label="Responsável comercial"
+              label="Setor"
               value={
-                <ResponsibleShow
-                  value={scope.sobreEmpresa.responsavelComercial}
-                  options={responsaveis}
-                />
+                record.responsible_user?.setor ??
+                responsaveis.find(
+                  (person) =>
+                    person.id === scope.sobreEmpresa.responsavelComercial,
+                )?.setor
               }
             />
+            <Field label="Criado por" value={record.created_by?.nome} />
+            {showImport && (
+              <>
+                <Field
+                  label="Analista DA · Importação"
+                  value={responsibleNames(importacao?.analistaDA)}
+                />
+                <Field
+                  label="Analista AE · Importação"
+                  value={responsibleNames(importacao?.analistaAE)}
+                />
+              </>
+            )}
+            {showExport && (
+              <>
+                <Field
+                  label="Analista DA · Exportação"
+                  value={responsibleNames(exportacao?.analistaDA)}
+                />
+                <Field
+                  label="Analista AE · Exportação"
+                  value={responsibleNames(exportacao?.analistaAE)}
+                />
+              </>
+            )}
           </Grid>
         </ViewCard>
       ),
@@ -1709,7 +1748,7 @@ function ScopeDetails({
             <Grid>
               <Field
                 label="Salário mínimo vigente"
-                value={currency(salarioMinimo ?? 0)}
+                value={currency(salarioMinimo)}
               />
               <Field
                 label="Dados bancários CASCO"
@@ -1720,13 +1759,8 @@ function ScopeDetails({
 
           <ViewCard title="Devolução de saldo ao cliente">
             <Grid>
-              <Field
-                label="Preferência de pagamento"
-                value={text(paymentPreference ?? "TRANSFERENCIA")}
-              />
-              {paymentPreference === "TRANSFERECIA" ||
-              paymentPreference === "TRANSFERENCIA" ||
-              !paymentPreference ? (
+              <Field label="Preferência de pagamento" value={payment} />
+              {payment === "Transferência" || !scope.financeiro.preferencia ? (
                 <Field
                   label="Dados bancários para devolução"
                   value={list(
@@ -1736,7 +1770,7 @@ function ScopeDetails({
                   )}
                 />
               ) : null}
-              {paymentPreference === "PIX" ? (
+              {payment === "PIX" ? (
                 <Field
                   label="Chave PIX para devolução"
                   value={text(scope.financeiro.chavePIXClienteDevolucaoSaldo)}
@@ -1754,21 +1788,17 @@ function ScopeDetails({
   ];
 
   return (
-    <Card className="p-4 md:p-6 print-avoid-break">
-      <div className="mb-5 flex items-start justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-semibold tracking-tight">
-            Resumo do escopo
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            Selecione uma categoria para consultar os dados cadastrados.
-          </p>
-        </div>
-        <Badge>{versionLabel}</Badge>
-      </div>
-
-      <ScopeViewTabs tabs={attachments ? [...tabs, { id: "anexos", label: "Anexos", content: attachments }] : tabs} />
-    </Card>
+    <ScopeViewTabs
+      tabs={[...tabs, { id: "anexos", label: "Anexos", content: attachments }]}
+      counts={{ "dados-cliente": contacts.length, anexos: attachmentCount }}
+      summary={
+        <ScopeSummary
+          scope={scope}
+          manager={manager}
+          names={responsibleNames}
+        />
+      }
+    />
   );
 }
 
@@ -1785,32 +1815,25 @@ export default function ViewScope({ id }: { id: string }) {
   } = useScope(id);
   const attachments = useScopeAttachments(scopeResponse ? id : null);
 
-  const selectedScope = useMemo(
-    () => scopeResponse?.draft ?? null,
-    [scopeResponse?.draft],
-  );
-
-  const createdBy = scopeResponse?.created_by;
-  const inactive = scopeResponse?.status === "archived";
+  const { data: metadata, isLoading: loadingPeople } = useScopeMetadata();
 
   async function exportScope(format: "pdf" | "excel") {
     const root = document.getElementById("scope-view-layout");
-    if (!root || !selectedScope) return;
+    if (!root || !scopeResponse) return;
 
     setExporting(format);
     setExportError(null);
     try {
-      const companyName =
-        selectedScope.sobreEmpresa.nomeResumido ||
-        selectedScope.sobreEmpresa.razaoSocial ||
-        "Escopo";
+      const company = companyOf(scopeResponse);
       const exportDocument = collectScopeExportDocument(
         root,
-        `Escopo - ${companyName}`,
+        "Escopo - " + (company.alias || company.name),
         [
-          selectedScope.sobreEmpresa.razaoSocial,
-          formatCNPJ(selectedScope.sobreEmpresa.cnpj),
-          createdBy?.nome ? `Criado por ${createdBy.nome}` : null,
+          company.name,
+          company.document,
+          scopeResponse.created_by?.nome
+            ? "Criado por " + scopeResponse.created_by.nome
+            : null,
         ]
           .filter(Boolean)
           .join(" - "),
@@ -1838,7 +1861,7 @@ export default function ViewScope({ id }: { id: string }) {
     );
   }
 
-  if (scopeError || !selectedScope) {
+  if (scopeError || !scopeResponse?.draft) {
     return (
       <Card className="p-4">
         <p className="font-medium">Escopo não encontrado.</p>
@@ -1850,47 +1873,28 @@ export default function ViewScope({ id }: { id: string }) {
   }
 
   return (
-    <div className="grid gap-4" id="scope-view-layout">
-      <Card className="p-4 print-avoid-break">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h1 className="text-xl font-semibold tracking-tight">
-              Visualização do Escopo
-            </h1>
-            {inactive ? (
-              <div className="mt-3 space-y-2">
-                <Badge variant="secondary">Inativo</Badge>
-                <p className="text-sm text-muted-foreground">
-                  Escopo inativo, disponível somente para consulta e download.
-                  {scopeResponse?.archived_at ? ` Inativado em ${new Date(scopeResponse.archived_at).toLocaleString("pt-BR")}.` : ""}
-                </p>
-              </div>
-            ) : null}
-            <p className="text-sm text-muted-foreground">
-              Documento em modo leitura para acompanhamento operacional.
-            </p>
-
-            {createdBy && (
-              <p className="mt-5 text-sm text-muted-foreground">
-                Criado por {createdBy.nome}
-              </p>
-            )}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 print:hidden">
-            {scopeResponse?.client_id && (
-              <Button asChild variant="outline">
-                <Link href={`/scope/clients/${scopeResponse.client_id}`}>Ver cliente</Link>
-              </Button>
-            )}
-            {scopeResponse?.status === "published" && attachments.data?.can_manage ? (
-              <Button type="button" variant="outline" onClick={() => setUploadOpen(true)}>
-                <UploadCloud className="size-4" />Adicionar anexos
-              </Button>
-            ) : null}
+    <div
+      id="scope-view-layout"
+      className="@container min-w-0 w-full bg-muted/30 print:bg-white"
+    >
+      <div className="mx-auto grid max-w-[1800px] min-w-0 grid-cols-1 gap-5 px-4 pt-4 pb-8 @lg:px-6 @lg:pt-6 @5xl:px-8 print:block print:p-0">
+        <div className="-mx-4 -mt-4 -mb-5 bg-card px-4 pt-4 @lg:-mx-6 @lg:-mt-6 @lg:px-6 @lg:pt-6 @5xl:-mx-8 @5xl:px-8 print:m-0 print:p-0">
+          <ScopeHeading
+            record={scopeResponse}
+            people={metadata?.responsaveis ?? []}
+            upload={
+              scopeResponse.status === "published" &&
+              attachments.data?.can_manage
+                ? () => setUploadOpen(true)
+                : undefined
+            }
+          >
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="outline" disabled={Boolean(exporting)}>
+                <Button
+                  variant="outline"
+                  disabled={Boolean(exporting) || loadingPeople}
+                >
                   {exporting ? (
                     <Loader2 className="animate-spin" />
                   ) : (
@@ -1912,47 +1916,30 @@ export default function ViewScope({ id }: { id: string }) {
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-            <Button variant="outline" onClick={() => router.back()}>
-              Voltar
-            </Button>
-            {!inactive ? <Button asChild variant="outline">
-              <Link href={`/scope/${id}?step=SOBRE_EMPRESA`}>Editar</Link>
-            </Button> : null}
-          </div>
+          </ScopeHeading>
+          {exportError && (
+            <p
+              role="alert"
+              className="pb-3 text-sm font-medium text-destructive print:hidden"
+            >
+              {exportError}
+            </p>
+          )}
         </div>
-        {exportError ? (
-          <p className="mt-3 text-sm font-medium text-destructive print:hidden">
-            {exportError}
-          </p>
-        ) : null}
-      </Card>
-
-      <ScopeDetails scope={selectedScope} versionLabel="Escopo atual" attachments={
-        <ScopeAttachments scopeId={id} resource={attachments} uploadOpen={uploadOpen} onUploadOpenChange={setUploadOpen} />
-      } />
-
-      <style jsx global>{`
-        @media print {
-          header,
-          nav,
-          .print\\:hidden {
-            display: none !important;
+        <ScopeDetails
+          record={scopeResponse}
+          responsaveis={metadata?.responsaveis ?? []}
+          attachmentCount={attachments.data?.items.length}
+          attachments={
+            <ScopeAttachments
+              scopeId={id}
+              resource={attachments}
+              uploadOpen={uploadOpen}
+              onUploadOpenChange={setUploadOpen}
+            />
           }
-
-          body {
-            background: white !important;
-          }
-
-          #scope-view-layout {
-            gap: 12px;
-          }
-
-          .print-avoid-break {
-            break-inside: avoid;
-            page-break-inside: avoid;
-          }
-        }
-      `}</style>
+        />
+      </div>
     </div>
   );
 }
