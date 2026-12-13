@@ -59,7 +59,7 @@ const actionLabels: Record<string, string> = {
   create_child_drafts: "Gerar os rascunhos das NF-e filhas",
   create_draft: "Gerar o rascunho da NF-e",
   configure_number_sequence: "Configurar a sequência numérica",
-  configure_provider_connection: "Configurar a integração da organização com o Portal Único",
+  configure_provider_connection: "Solicitar ao administrador a configuração do Portal Único",
   correct_draft: "Corrigir as divergências do rascunho",
   correct_child_drafts: "Corrigir as divergências das NF-e filhas",
   generate_child_xmls: "Gerar e validar os XMLs das NF-e filhas",
@@ -101,7 +101,6 @@ const primaryActionLabels: Record<string, string> = {
   configure_fiscal_profile: "Cadastrar perfil fiscal",
   configure_tax_rule: "Cadastrar regra tributária",
   configure_number_sequence: "Configurar sequência numérica",
-  configure_provider_connection: "Abrir integrações",
   resolve_context: "Completar dados da importação",
   classify_items: "Classificar itens",
   create_document_plan: "Gerar plano de notas",
@@ -283,7 +282,6 @@ export function NfeWorkflowOverview({ processId }: { processId: string }) {
       data.next_action === "configure_fiscal_profile" ||
       data.next_action === "configure_tax_rule" ||
       data.next_action === "configure_number_sequence" ||
-      data.next_action === "configure_provider_connection" ||
       data.next_action === "classify_items" ||
       data.next_action === "create_document_plan" ||
       data.next_action === "review_document_plan" ||
@@ -744,11 +742,6 @@ export function NfeWorkflowOverview({ processId }: { processId: string }) {
   ];
 
   async function triggerPrimaryAction() {
-    if (data.next_action === "configure_provider_connection") {
-      const returnTo = `/nfe/processes/${processId}?step=duimp`;
-      router.push(`/settings/integrations?returnTo=${encodeURIComponent(returnTo)}`);
-      return;
-    }
     if (data.next_action === "configure_certificate") {
       router.push(
         `/nfe/certificates?clientId=${encodeURIComponent(data.process.importer_id)}`,
@@ -874,11 +867,8 @@ export function NfeWorkflowOverview({ processId }: { processId: string }) {
                   <CircleAlert />
                   <AlertTitle>Integração da organização não configurada</AlertTitle>
                   <AlertDescription>
-                    Um administrador precisa configurar as credenciais do Portal Único nas configurações da organização antes de importar a DUIMP.
+                    Solicite ao administrador a configuração das credenciais do Portal Único para importar a DUIMP.
                   </AlertDescription>
-                  <Button className="mt-4" type="button" onClick={() => void triggerPrimaryAction()}>
-                    Abrir integrações
-                  </Button>
                 </Alert>
               ) : (
                 <form className="flex flex-col gap-3 sm:flex-row sm:items-end" onSubmit={captureDuimp}>

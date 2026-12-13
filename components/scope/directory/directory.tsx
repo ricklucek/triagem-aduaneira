@@ -43,6 +43,12 @@ import { useAuthSession } from "@/lib/auth/session-storage";
 import { http } from "@/lib/api/config/http";
 import { API_ROUTES } from "@/lib/api/config/routes";
 import type { AuthUser } from "@/lib/api/types/auth-api";
+import BulkEdit from "@/components/scope/operations/BulkEdit";
+import {
+  MAX_SELECTION,
+  exclusion,
+  type BulkRow,
+} from "@/components/scope/operations/bulk-update";
 import { Indicators } from "./indicators";
 import { PageSelection, Records } from "./records";
 import { useDirectoryRows } from "./use-directory-rows";
@@ -215,6 +221,7 @@ function Workspace({
   const [page, setPage] = useState(previous?.page ?? 1);
   const [size, resize] = useState(previous?.size ?? 10);
   const [selected, select] = useState(new Set<string>());
+  const [bulk, setBulk] = useState<BulkRow[] | null>(null);
   const search = useRef<HTMLInputElement>(null);
   const today = localDay(new Date().toISOString());
   const { filters } = layout;
@@ -228,6 +235,14 @@ function Workspace({
   const offset = (current - 1) * size,
     items = filtered.slice(offset, offset + size);
   const chosen = filtered.filter((r) => selected.has(r.id));
+  const bulkWarning =
+    client || !chosen.length
+      ? ""
+      : chosen.length > MAX_SELECTION
+        ? `Selecione até ${MAX_SELECTION} escopos para alterar em massa.`
+        : chosen.every(exclusion)
+          ? "Selecione ao menos um escopo publicado para alterar em massa."
+          : "";
   const view = prefs.views.find((v) => v.id === viewId);
   const labels = activeLabels(filters, rows, today);
   const allowed = availableCards(area, admin);
@@ -405,7 +420,15 @@ function Workspace({
                   <BookmarkPlus />
                   Salvar visão
                 </DropdownMenuItem>
-                {!client && (
+                {!client && chosen.length > 0 && (
+                  <DropdownMenuItem
+                    disabled={!!bulkWarning}
+                    onSelect={() => setBulk(chosen)}
+                  >
+                    <ListChecks /> Alterar em massa
+                  </DropdownMenuItem>
+                )}
+                {!client && !chosen.length && (
                   <DropdownMenuItem asChild>
                     <Link href="/scope/bulk-edit">
                       <ListChecks />
@@ -509,15 +532,23 @@ function Workspace({
                   Selecionar todos ({total})
                 </button>
               )}
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => open("export")}
-                className="ml-auto"
-              >
-                <Download />
-                Exportar
-              </Button>
+              <PageActions className="ml-auto" label="Ações da seleção">
+                {!client && (
+                  <>
+                    <PageAction
+                      primary
+                      disabled={!!bulkWarning}
+                      onClick={() => setBulk(chosen)}
+                    >
+                      <ListChecks /> Alterar em massa
+                    </PageAction>
+                    <ActionDivider />
+                  </>
+                )}
+                <PageAction onClick={() => open("export")}>
+                  <Download /> Exportar
+                </PageAction>
+              </PageActions>
               <Button
                 variant="ghost"
                 size="icon-sm"
@@ -526,7 +557,24 @@ function Workspace({
               >
                 <X />
               </Button>
+              {bulkWarning && (
+                <span role="status" className="w-full text-xs">
+                  {bulkWarning}
+                </span>
+              )}
             </div>
+          )}
+          {bulk && (
+            <BulkEdit
+              rows={bulk}
+              onClose={(executed) => {
+                setBulk(null);
+                if (executed) {
+                  select(new Set());
+                  void refresh();
+                }
+              }}
+            />
           )}
           {total ? (
             <div onClickCapture={remember}>
