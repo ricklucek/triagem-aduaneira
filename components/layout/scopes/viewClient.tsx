@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import {
+  ArrowUpRight,
   Building2,
   CalendarClock,
   CalendarPlus,
@@ -18,7 +19,7 @@ import type { ClientApi } from "@/lib/api/types/client-api";
 import type { ScopeDetailResponse } from "@/lib/api/types/scope-api";
 import { useAuthSession } from "@/lib/auth/session-storage";
 import { PageLoading } from "@/components/scope/PageLoading";
-import { PageAction } from "@/components/ui/page-actions";
+import { PageAction, PageActions } from "@/components/ui/page-actions";
 import { Button } from "@/components/ui/button";
 import { cnpj } from "@/components/scope/directory/model";
 import { CompanyHeading, StatusBadge } from "./view/CompanyHeading";
@@ -42,7 +43,10 @@ function ClientCard({
   children: React.ReactNode;
 }) {
   return (
-    <section className="@container min-w-0 rounded-2xl bg-card px-5">
+    <section
+      aria-label={title}
+      className="@container min-w-0 rounded-2xl bg-card px-5"
+    >
       <div className="flex flex-wrap items-center gap-2.5 border-b py-4">
         <Icon
           aria-hidden
@@ -95,32 +99,23 @@ function Registration({ client }: { client: ClientApi }) {
 }
 
 function LinkedScope({ scope }: { scope: ScopeDetailResponse }) {
-  const updated = scope.updated_at || scope.created_at;
   return (
-    <div className="grid gap-3 py-4">
-      <dl className="grid gap-3 @sm:grid-cols-2">
+    <dl className="grid gap-3 py-4 @sm:grid-cols-2">
+      <Detail
+        label="Responsável comercial"
+        value={scope.responsible_user?.nome}
+      />
+      <Detail
+        label="Preferência de pagamento"
+        value={paymentLabel(scope.draft?.financeiro?.preferencia)}
+      />
+      <div className="col-span-full">
         <Detail
-          label="Responsável comercial"
-          value={scope.responsible_user?.nome}
+          label="Tipos de operação"
+          value={scope.draft?.operacao?.tipos?.map(displayLabel).join(" e ")}
         />
-        <Detail
-          label="Preferência de pagamento"
-          value={paymentLabel(scope.draft?.financeiro?.preferencia)}
-        />
-        <div className="col-span-full">
-          <Detail
-            label="Tipos de operação"
-            value={scope.draft?.operacao?.tipos?.map(displayLabel).join(" e ")}
-          />
-        </div>
-      </dl>
-      {(!!scope.version || updated) && (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-          {!!scope.version && <span>Versão {scope.version}</span>}
-          {updated && <span>Atualizado em {scopeTime(updated)}</span>}
-        </div>
-      )}
-    </div>
+      </div>
+    </dl>
   );
 }
 
@@ -145,6 +140,7 @@ function ClientSidebar({ client }: { client: ClientApi }) {
   const contacts =
     registered.length || !scope?.draft ? registered : contactsOf(scope.draft);
   const loadingContacts = client.scope_id && isLoading && !registered.length;
+  const updated = scope?.updated_at || scope?.created_at;
   return (
     <div className="grid min-w-0 grid-cols-1 gap-4 @5xl:gap-5">
       <ClientCard
@@ -178,6 +174,21 @@ function ClientSidebar({ client }: { client: ClientApi }) {
             <Button variant="outline" size="sm" onClick={() => void mutate()}>
               Tentar novamente
             </Button>
+          </div>
+        )}
+        {client.scope_id && (
+          <div className="flex flex-wrap items-center gap-3 border-t py-3">
+            <div className="flex flex-1 basis-36 flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+              {!!scope?.version && <span>Versão {scope.version}</span>}
+              {updated && <span>Atualizado em {scopeTime(updated)}</span>}
+            </div>
+            <PageActions label="Ações do escopo" className="ml-auto">
+              <PageAction primary asChild>
+                <Link href={"/scope/view/" + client.scope_id}>
+                  Ver escopo <ArrowUpRight />
+                </Link>
+              </PageAction>
+            </PageActions>
           </div>
         )}
       </ClientCard>
@@ -224,7 +235,9 @@ export default function ClientDetail({ clientId }: { clientId: string }) {
     );
   if (isLoading || !client) return <PageLoading label="Carregando cliente…" />;
   const canCreate =
-    client.has_scope === false && (role === "admin" || role === "comercial");
+    !client.scope_id &&
+    client.has_scope === false &&
+    (role === "admin" || role === "comercial");
   return (
     <div className="@container w-full min-w-0 bg-muted/30">
       <div className="mx-auto grid max-w-[1800px] min-w-0 grid-cols-1 gap-5 px-4 pt-4 pb-8 @lg:px-6 @lg:pt-6 @5xl:px-8">
@@ -239,13 +252,7 @@ export default function ClientDetail({ clientId }: { clientId: string }) {
             fallbackHref="/scope/clients"
             actionsLabel="Ações do cliente"
           >
-            {client.scope_id ? (
-              <PageAction primary asChild>
-                <Link href={"/scope/view/" + client.scope_id}>
-                  <FileText /> Ver escopo
-                </Link>
-              </PageAction>
-            ) : canCreate ? (
+            {canCreate ? (
               <PageAction primary asChild>
                 <Link href={"/scope/new?clientId=" + client.id}>
                   <Plus /> Criar escopo
