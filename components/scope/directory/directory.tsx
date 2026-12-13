@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useRef, useState, useEffect, useMemo } from "react";
 import {
   ArrowDownWideNarrow,
@@ -45,6 +46,7 @@ import type { AuthUser } from "@/lib/api/types/auth-api";
 import { Indicators } from "./indicators";
 import { PageSelection, Records } from "./records";
 import { useDirectoryRows } from "./use-directory-rows";
+import { pendingFilters, pendingPreset, type PendingKey } from "./pending";
 import { PanelDrawer, type Panel } from "./panels";
 import {
   areas,
@@ -73,18 +75,21 @@ import {
 
 export default function Directory({ area }: { area: Area }) {
   const session = useAuthSession();
+  const params = useSearchParams();
   if (!session) return <PageLoading list label="Carregando lista…" />;
   const user = session.user;
+  const preset = pendingPreset(user.role, area, params.get("pendencia"));
   return (
     <LoadDirectory
-      key={[area, user.id, user.role].join(":")}
+      key={[area, user.id, user.role, preset].join(":")}
       user={user}
       area={area}
+      preset={preset}
     />
   );
 }
-type Context = { area: Area; user: AuthUser };
-function LoadDirectory({ area, user }: Context) {
+type Context = { area: Area; user: AuthUser; preset?: PendingKey };
+function LoadDirectory({ area, user, preset }: Context) {
   const url = API_ROUTES.directory.list(area);
   const list = useDirectoryRows(area);
   const preferences = useSWR(
@@ -118,6 +123,7 @@ function LoadDirectory({ area, user }: Context) {
     <Workspace
       area={area}
       user={user}
+      preset={preset}
       rows={list.data.items}
       initial={preferences.data}
       refresh={list.mutate}
@@ -177,6 +183,7 @@ function returnState(key: string, revision: number): Snapshot | undefined {
 function Workspace({
   user,
   area,
+  preset,
   rows,
   initial,
   refresh,
@@ -188,13 +195,22 @@ function Workspace({
   const admin = user.role === "admin",
     edit = admin || user.role === "comercial",
     client = area === "clients";
-  const key = [user.id, user.role, area].join(":");
+  const key = [user.id, user.role, area, preset].join(":");
   const [previous] = useState(() => returnState(key, initial.revision));
   const [prefs, setPrefs] = useState(initial);
-  const [layout, setLayout] = useState<Layout>(
-    () => previous?.layout ?? initialLayout(area, initial),
+  const [layout, setLayout] = useState<Layout>(() => {
+    if (previous) return previous.layout;
+    if (!preset) return initialLayout(area, initial);
+    return {
+      columns: initial.columns,
+      filters: pendingFilters[preset],
+      sort: initial.columns.includes("date") ? "date" : "client",
+      direction: "asc",
+    };
+  });
+  const [viewId, setView] = useState(
+    previous?.viewId ?? (preset ? "" : initial.defaultId),
   );
-  const [viewId, setView] = useState(previous?.viewId ?? initial.defaultId);
   const [panel, open] = useState<Panel | null>(null);
   const [page, setPage] = useState(previous?.page ?? 1);
   const [size, resize] = useState(previous?.size ?? 10);

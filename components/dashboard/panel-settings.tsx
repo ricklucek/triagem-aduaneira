@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { PageAction } from "@/components/ui/page-actions";
+import { pendingByRole } from "@/components/scope/directory/pending";
 import {
   Dialog,
   DialogContent,
@@ -26,6 +28,15 @@ export default function PanelSettings({
 }) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(selected);
+  const groups = [
+    { title: "Pendências", keys: pendingByRole[role] },
+    {
+      title: "Outros indicadores e seções",
+      keys: available[role].filter(
+        (id) => !pendingByRole[role].some((k) => k === id),
+      ),
+    },
+  ];
   return (
     <Dialog
       open={open}
@@ -35,9 +46,9 @@ export default function PanelSettings({
       }}
     >
       <DialogTrigger asChild>
-        <Button variant="outline" className="bg-card">
+        <PageAction primary>
           <SlidersHorizontal /> Personalizar painel
-        </Button>
+        </PageAction>
       </DialogTrigger>
       <DialogContent className="max-h-[90svh] overflow-auto bg-card">
         <DialogHeader>
@@ -47,29 +58,31 @@ export default function PanelSettings({
             neste navegador.
           </DialogDescription>
         </DialogHeader>
-        <fieldset className="divide-y">
-          <legend className="sr-only">Indicadores e seções do painel</legend>
-          {available[role].map((id) => (
-            <label
-              key={id}
-              className="flex cursor-pointer items-center gap-3 py-2.5 text-sm"
-            >
-              <input
-                className="size-4 shrink-0 accent-casco-red"
-                type="checkbox"
-                checked={draft.includes(id)}
-                onChange={(event) =>
-                  setDraft(
-                    event.target.checked
-                      ? [...draft, id]
-                      : draft.filter((key) => id !== key),
-                  )
-                }
-              />
-              {panelLabels[id]}
-            </label>
-          ))}
-        </fieldset>
+        {groups.map(({ title, keys }) => (
+          <fieldset key={title} className="divide-y">
+            <legend className="mb-1 text-sm font-semibold">{title}</legend>
+            {keys.map((id) => (
+              <label
+                key={id}
+                className="flex cursor-pointer items-center gap-3 py-2.5 text-sm"
+              >
+                <input
+                  className="size-4 shrink-0 accent-casco-red"
+                  type="checkbox"
+                  checked={draft.includes(id)}
+                  onChange={(event) =>
+                    setDraft(
+                      event.target.checked
+                        ? [...draft, id]
+                        : draft.filter((key) => id !== key),
+                    )
+                  }
+                />
+                {panelLabels[id]}
+              </label>
+            ))}
+          </fieldset>
+        ))}
         {!draft.length && (
           <p role="alert" className="text-sm">
             Selecione pelo menos um indicador ou seção.

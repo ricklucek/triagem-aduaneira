@@ -2,6 +2,10 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { PageActions } from "@/components/ui/page-actions";
+import { Skeleton } from "@/components/ui/skeleton";
+import { PendingOverview } from "@/components/dashboard/pending-overview";
+import { pendingByRole } from "@/components/scope/directory/pending";
 import { toast } from "@/components/ui/toast";
 import PanelSettings from "@/components/dashboard/panel-settings";
 import {
@@ -35,7 +39,7 @@ function Metric({
   error?: Error;
 }) {
   return (
-    <div className="flex flex-col justify-between gap-4 rounded-xl border bg-card p-5">
+    <div className="flex flex-col justify-between gap-2 rounded-2xl border bg-card p-4 shadow-xs">
       <dt className="text-sm font-medium text-muted-foreground">
         {panelLabels[id]}
       </dt>
@@ -44,9 +48,11 @@ function Metric({
         className="font-heading text-3xl font-semibold tabular-nums"
       >
         {loading ? (
-          <span className="text-sm">Carregando…</span>
+          <Skeleton className="h-8 w-16" aria-label="Carregando…" />
         ) : error || value === undefined ? (
-          <span className="text-sm">Indisponível</span>
+          <span className="text-sm font-medium text-muted-foreground">
+            Indisponível
+          </span>
         ) : (
           value.toLocaleString("pt-BR")
         )}
@@ -93,7 +99,7 @@ function TeamPanel({ panels, admin }: IndicatorsProps & { admin: boolean }) {
       <DashboardProfileFilter
         tagId={tagId}
         onTagChange={setTagId}
-        description="Filtre os indicadores e as seções pelos usuários associados a uma tag."
+        description="Aplique um perfil aos indicadores e às tabelas da equipe abaixo."
       />
       {summaryKeys.some((key) => panels.includes(key)) && (
         <TeamMetrics key={tagId} panels={panels} tagId={tagId} />
@@ -190,6 +196,8 @@ export default function DashboardRoleView({
   initialPanels: Panel[];
 }) {
   const [panels, setPanels] = useState(initialPanels);
+  const pending = pendingByRole[role].filter((key) => panels.includes(key));
+  const showMetrics = panels.length > pending.length;
   const router = useRouter();
   function save(selection: Panel[]) {
     const next = visiblePanels(role, selection.join("."));
@@ -208,24 +216,33 @@ export default function DashboardRoleView({
   }
 
   return (
-    <div className="flex min-w-0 w-full flex-col gap-5 p-4 lg:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-heading text-xl font-semibold">Meus indicadores</h1>
-        <PanelSettings role={role} selected={panels} onSave={save} />
+    <div className="@container min-h-full w-full min-w-0 bg-muted/30">
+      <div className="mx-auto grid max-w-[1800px] min-w-0 grid-cols-1 gap-5 p-3 @lg:p-6 @5xl:p-8">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="font-heading text-2xl font-bold tracking-tight @lg:text-3xl">
+            Visão geral
+          </h1>
+          <PageActions label="Ações da visão geral">
+            <PanelSettings role={role} selected={panels} onSave={save} />
+          </PageActions>
+        </div>
+        {!!pending.length && <PendingOverview role={role} chosen={pending} />}
+        {showMetrics && (role === "admin" || role === "comercial") && (
+          <TeamPanel panels={panels} admin={role === "admin"} />
+        )}
+        {showMetrics && role === "operacao" && (
+          <OperationsPanel panels={panels} />
+        )}
+        {showMetrics && role === "credenciamento" && (
+          <dl className={grid}>
+            {clientMetrics
+              .filter((id) => panels.includes(id))
+              .map((id) => (
+                <ClientMetric key={id} id={id} />
+              ))}
+          </dl>
+        )}
       </div>
-      {(role === "admin" || role === "comercial") && (
-        <TeamPanel panels={panels} admin={role === "admin"} />
-      )}
-      {role === "operacao" && <OperationsPanel panels={panels} />}
-      {role === "credenciamento" && (
-        <dl className={grid}>
-          {clientMetrics
-            .filter((id) => panels.includes(id))
-            .map((id) => (
-              <ClientMetric key={id} id={id} />
-            ))}
-        </dl>
-      )}
     </div>
   );
 }

@@ -1,6 +1,11 @@
 import type { UserRole } from "@/lib/api/types/auth-api";
+import {
+  pendingByRole,
+  pendingLabels,
+} from "@/components/scope/directory/pending";
 
 export const panelLabels = {
+  ...pendingLabels,
   totalScopes: "Escopos publicados",
   monthCreatedScopes: "Criados neste mês",
   weekCreatedScopes: "Criados nesta semana",
@@ -22,21 +27,35 @@ const teamDefaults: Panel[] = [
   "totalScopes",
   "monthCreatedScopes",
   "weekCreatedScopes",
-  "outdatedScopes",
   "scopesBySector",
   "clientsBySector",
 ];
 
 export const defaults: Record<UserRole, Panel[]> = {
-  admin: [...teamDefaults, "services"],
-  comercial: teamDefaults,
-  operacao: ["assignments", "created", "totalScopes"],
-  credenciamento: ["clients", "activeClients", "inactiveClients"],
+  admin: [...pendingByRole.admin, ...teamDefaults, "services"],
+  comercial: [...pendingByRole.comercial, ...teamDefaults],
+  operacao: [
+    ...pendingByRole.operacao,
+    "assignments",
+    "created",
+    "totalScopes",
+  ],
+  credenciamento: [
+    ...pendingByRole.credenciamento,
+    "clients",
+    "activeClients",
+    "inactiveClients",
+  ],
 };
 
 export const available: Record<UserRole, Panel[]> = {
-  admin: [...defaults.admin, "totalEnabledServices", "totalDistinctServices"],
-  comercial: [...defaults.comercial, "totalDistinctServices"],
+  admin: [
+    ...defaults.admin,
+    "outdatedScopes",
+    "totalEnabledServices",
+    "totalDistinctServices",
+  ],
+  comercial: [...defaults.comercial, "outdatedScopes", "totalDistinctServices"],
   operacao: defaults.operacao,
   credenciamento: defaults.credenciamento,
 };
