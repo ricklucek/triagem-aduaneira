@@ -1,6 +1,5 @@
 import { z, ZodError } from "zod";
 import {
-  ContaBancariaSchema,
   EscopoSchema,
   ExportacaoSchema,
   ImportacaoSchema,
@@ -27,11 +26,40 @@ function sanitizeByOperationType(data: EscopoForm): EscopoForm {
   return next;
 }
 
+const fieldLabels: Record<string, string> = {
+  regimeTributacao: "regime de tributação",
+  modalidadeRadar: "modalidade RADAR",
+  necessidadeDta: "necessidade de DTA",
+  necessidadeDtc: "necessidade de DTC",
+  preferencia: "preferência de pagamento",
+  modalidade: "modalidade",
+  tipoValor: "tipo de valor",
+  valor: "valor",
+};
+
 function zodErrorToMap(error: ZodError): Record<string, string> {
   const result: Record<string, string> = {};
   for (const issue of error.issues) {
     const key = issue.path.join(".");
-    if (!result[key]) result[key] = issue.message;
+    if (result[key]) continue;
+    if (issue.code !== "invalid_value" && issue.code !== "invalid_type") {
+      result[key] = issue.message;
+      continue;
+    }
+    const field = String(issue.path.at(-1) ?? "");
+    if (field === "regime") {
+      const tax = String(issue.path.at(-2) ?? "")
+        .replaceAll("_", " ")
+        .toUpperCase();
+      result[key] = `Selecione o regime de ${tax}.`;
+      continue;
+    }
+    const label =
+      fieldLabels[field] ??
+      field.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase();
+    result[key] = label
+      ? `Revise o campo: ${label}.`
+      : "Revise os dados desta etapa.";
   }
   return result;
 }
@@ -118,18 +146,7 @@ export function validarEtapa(
         return { ok: true, errors: {} };
 
       case "FINANCEIRO":
-        ContaBancariaSchema.parse(
-          data.financeiro.dadosBancariosClienteDevolucaoSaldo,
-        );
-        if (!data.financeiro.observacoesFinanceiro?.trim()) {
-          return {
-            ok: false,
-            errors: {
-              "financeiro.observacoesFinanceiro":
-                "Observações do financeiro são obrigatórias",
-            },
-          };
-        }
+        EscopoSchema.shape.financeiro.parse(data.financeiro);
         return { ok: true, errors: {} };
 
       default:

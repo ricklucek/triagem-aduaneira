@@ -2,8 +2,15 @@
 
 import { EscopoForm } from "@/domain/scope/types";
 import ContaBancariaBlock from "./blocks/ContaBancariaBlock";
-import { Field, Select, TextArea, TextInput } from "@/components/ui/form-fields";
-import { Button } from "../ui/button";
+import {
+  Field,
+  Select,
+  TextArea,
+  TextInput,
+} from "@/components/ui/form-fields";
+import { Landmark, Plus, WalletCards } from "lucide-react";
+import { PageAction } from "@/components/ui/page-actions";
+import { FormSection } from "./FormSection";
 
 type Props = {
   form: EscopoForm;
@@ -22,82 +29,100 @@ const BANCOS_SUGERIDOS = [
 ];
 
 export default function StepFinanceiro({ form, errors, onChange }: Props) {
+  const financeiro = form.financeiro;
+  const accounts = financeiro.dadosBancariosClienteDevolucaoSaldo ?? [];
+  // Os registros antigos usam a grafia TRANSFERECIA.
+  const preference =
+    financeiro.preferencia === "TRANSFERECIA"
+      ? "TRANSFERENCIA"
+      : financeiro.preferencia;
+  function patch(values: Partial<EscopoForm["financeiro"]>) {
+    onChange({ ...form, financeiro: { ...financeiro, ...values } });
+  }
+
   return (
-    <main className="gap-10 flex flex-col">
-      <h2 className="text-xl font-semibold tracking-tight">
-        Dados financeiros do cliente para devolução de saldo
-      </h2>
-
-      <Field label="Preferência de pagamento" hint="Selecione a preferência de pagamento">
-        <Select
-          value={form.financeiro?.preferencia ?? "TRANSFERECIA"}
-          onChange={(e) =>
-            onChange({
-              ...form,
-              financeiro: {
-                ...form.financeiro,
-                preferencia: e.target.value as "TRANSFERECIA" | "BOLETO" | "PIX",
-              },
-            })
-          }
-        >
-          <option value="TRANSFERECIA">Transferência</option>
-          <option value="BOLETO">Boleto</option>
-          <option value="PIX">PIX</option>
-        </Select>
-      </Field>
-
-      {
-        form.financeiro.preferencia === "TRANSFERECIA" && (
-          <>
-            {(form.financeiro.dadosBancariosClienteDevolucaoSaldo ?? []).map((conta, index) => (
-              <div key={index} className="flex flex-col gap-2">
-                <ContaBancariaBlock
-                  title={`Conta bancária ${index + 1}`}
-                  value={conta}
-                  bancoOptions={BANCOS_SUGERIDOS}
-                  onChange={(nextConta) => {
-                    const next = [...(form.financeiro.dadosBancariosClienteDevolucaoSaldo ?? [])];
-                    next[index] = nextConta;
-                    onChange({ ...form, financeiro: { ...form.financeiro, dadosBancariosClienteDevolucaoSaldo: next } });
-                  }}
-                  errors={{}}
-                />
-              </div>
-            ))}
-            <Button type="button" variant="outline" onClick={() => onChange({ ...form, financeiro: { ...form.financeiro, dadosBancariosClienteDevolucaoSaldo: [...(form.financeiro.dadosBancariosClienteDevolucaoSaldo ?? []), { banco: '', agencia: '', conta: '' }] } })}>+ Adicionar conta</Button>
-          </>
-        )
-      }
-
-      {
-        form.financeiro.preferencia === "PIX" && (
+    <div className="grid min-w-0 grid-cols-1 gap-4">
+      <FormSection icon={WalletCards} title="Devolução de saldo">
+        <Field label="Preferência de pagamento" error={errors.preferencia}>
+          <Select
+            name="preferencia"
+            value={preference}
+            onChange={(e) =>
+              patch({
+                preferencia: e.target
+                  .value as EscopoForm["financeiro"]["preferencia"],
+              })
+            }
+          >
+            <option value="TRANSFERENCIA">Transferência</option>
+            <option value="BOLETO">Boleto</option>
+            <option value="PIX">PIX</option>
+          </Select>
+        </Field>
+        {preference === "PIX" && (
           <Field
             label="Chave PIX para devolução de saldo"
-            hint="Informe a chave PIX do cliente para devolução de saldo"
+            error={errors.chavePIXClienteDevolucaoSaldo}
           >
             <TextInput
-              value={form.financeiro.chavePIXClienteDevolucaoSaldo ?? ""}
-              onChange={(e) => onChange({ ...form, financeiro: { ...form.financeiro, chavePIXClienteDevolucaoSaldo: e.target.value } })}
+              name="chavePIXClienteDevolucaoSaldo"
+              value={financeiro.chavePIXClienteDevolucaoSaldo ?? ""}
+              onChange={(e) =>
+                patch({ chavePIXClienteDevolucaoSaldo: e.target.value })
+              }
             />
           </Field>
-        )
-      }
-
-      <Field label="Observações do financeiro" hint="Campo opcional">
-        <TextArea
-          value={form.financeiro.observacoesFinanceiro ?? ""}
-          onChange={(e) =>
-            onChange({
-              ...form,
-              financeiro: {
-                ...form.financeiro,
-                observacoesFinanceiro: e.target.value,
-              },
-            })
+        )}
+      </FormSection>
+      {preference === "TRANSFERENCIA" && (
+        <FormSection
+          title="Dados bancários do cliente"
+          icon={Landmark}
+          actions={
+            <PageAction
+              primary
+              onClick={() =>
+                patch({
+                  dadosBancariosClienteDevolucaoSaldo: [
+                    ...accounts,
+                    { banco: "", agencia: "", conta: "" },
+                  ],
+                })
+              }
+            >
+              <Plus /> Adicionar conta
+            </PageAction>
           }
+        >
+          {accounts.map((account, index) => (
+            <ContaBancariaBlock
+              key={index}
+              title={`Conta bancária ${index + 1}`}
+              value={account}
+              required={false}
+              bancoOptions={BANCOS_SUGERIDOS}
+              onChange={(value) =>
+                patch({
+                  dadosBancariosClienteDevolucaoSaldo: accounts.map(
+                    (current, i) => (i === index ? value : current),
+                  ),
+                })
+              }
+            />
+          ))}
+        </FormSection>
+      )}
+      <Field
+        label="Observações do financeiro"
+        hint="Campo opcional"
+        error={errors.observacoesFinanceiro}
+      >
+        <TextArea
+          name="observacoesFinanceiro"
+          value={financeiro.observacoesFinanceiro ?? ""}
+          onChange={(e) => patch({ observacoesFinanceiro: e.target.value })}
         />
       </Field>
-    </main>
+    </div>
   );
 }

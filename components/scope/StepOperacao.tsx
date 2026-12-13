@@ -1,8 +1,8 @@
 "use client";
 
 import { EscopoForm } from "@/domain/scope/types";
-import { Checkbox } from "@/components/ui/form-fields";
-import { Section, Stack } from "@/components/ui/form-layout";
+import { ArrowDownToLine, ArrowUpFromLine } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 type Props = {
   form: EscopoForm;
@@ -43,28 +43,43 @@ export default function StepOperacao({ form, errors, onChange }: Props) {
   }
 
   return (
-    <main className="gap-5 flex flex-col">
-      <p className="text-sm text-muted-foreground sm:text-base">
-        Selecione uma ou mais operações para abrir os blocos correspondentes.
+    <div className="grid gap-4">
+      <p className="text-sm text-muted-foreground">
+        Selecione uma ou mais operações para abrir as etapas correspondentes.
       </p>
-      <Stack>
-        <Checkbox
-          label="Importação"
-          checked={form.operacao.tipos.includes("IMPORTACAO")}
-          onChange={(checked) => toggle("IMPORTACAO", checked)}
-        />
-        <Checkbox
-          label="Exportação"
-          checked={form.operacao.tipos.includes("EXPORTACAO")}
-          onChange={(checked) => toggle("EXPORTACAO", checked)}
-        />
-
-        {errors["operacao.tipos"] ? (
-          <div className="text-xs text-destructive">
-            {errors["operacao.tipos"]}
-          </div>
-        ) : null}
-      </Stack>
-    </main>
+      <div className="grid gap-3 @2xl:grid-cols-2">
+        {(["IMPORTACAO", "EXPORTACAO"] as const).map((tipo) => {
+          const checked = form.operacao.tipos.includes(tipo);
+          const Icon =
+            tipo === "IMPORTACAO" ? ArrowDownToLine : ArrowUpFromLine;
+          return (
+            <label
+              key={tipo}
+              className={cn(
+                "flex cursor-pointer items-center gap-3 rounded-xl p-4 text-sm font-semibold transition-colors",
+                checked
+                  ? "bg-casco-red/10 text-primary"
+                  : "bg-muted/60 hover:bg-muted",
+              )}
+            >
+              <Icon className="size-5" />
+              {tipo === "IMPORTACAO" ? "Importação" : "Exportação"}
+              <input
+                className="ml-auto"
+                name="operacao.tipos"
+                type="checkbox"
+                checked={checked}
+                onChange={(event) => toggle(tipo, event.target.checked)}
+              />
+            </label>
+          );
+        })}
+      </div>
+      {errors["operacao.tipos"] && (
+        <p role="alert" className="text-sm text-destructive">
+          {errors["operacao.tipos"]}
+        </p>
+      )}
+    </div>
   );
 }

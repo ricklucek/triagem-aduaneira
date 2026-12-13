@@ -10,15 +10,15 @@ type Props = {
   onChange: (next: EscopoForm) => void;
 };
 
-export default function ScopeWizard({ form, onChange }: Props) {
+export default function General({ form, onChange }: Props) {
   return (
-    <Card>
+    <Card className="gap-4 rounded-xl border-0 bg-zinc-100 p-4 shadow-none dark:bg-white/[0.06]">
       <Field
         label="Atividade principal"
         hint="Campo opcional. Descreva a atuação principal e outras características relevantes da empresa."
       >
         <TextArea
-          className="min-h-32 bg-background"
+          className="min-h-28 bg-card"
           value={form.geral?.descricao ?? ""}
           onChange={(e) =>
             onChange({

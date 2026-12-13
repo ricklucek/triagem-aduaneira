@@ -1,6 +1,8 @@
 "use client";
 
 import { useMemo } from "react";
+import { Boxes, UsersRound, MapPin } from "lucide-react";
+import { FormSection } from "./FormSection";
 import { EscopoForm } from "@/domain/scope/types";
 import {
   Field,
@@ -104,12 +106,16 @@ export default function StepExportacao({
   }
 
   return (
-    <main className="flex flex-col gap-10">
-      <div className="flex flex-col gap-5">
-        <Grid columns={1}>
+    <div className="grid min-w-0 grid-cols-1 gap-4">
+      <FormSection icon={UsersRound} title="Equipe e produtos">
+        <Grid columns={2}>
           <div className="flex flex-col gap-5">
             {data.analistaDA.map((analista, index) => (
-              <div className="relative" key={`da-${index}`}>
+              <div
+                className="relative"
+                data-error-path={`analistaDA.${index}`}
+                key={`da-${index}`}
+              >
                 <ResponsiblePicker
                   label={`Analista DA ${index + 1}`}
                   value={analista}
@@ -119,7 +125,10 @@ export default function StepExportacao({
                     update("analistaDA", next);
                   }}
                   options={responsaveis}
-                  error={index === 0 ? errors["analistaDA"] : undefined}
+                  error={
+                    errors[`analistaDA.${index}`] ??
+                    (index === 0 ? errors["analistaDA"] : undefined)
+                  }
                   onRemove={() => {
                     const next = [...data.analistaDA];
                     next.splice(index, 1);
@@ -132,6 +141,7 @@ export default function StepExportacao({
             <Button
               type="button"
               variant="outline"
+              name="analistaDA"
               onClick={() => update("analistaDA", [...data.analistaDA, ""])}
             >
               + Analista DA
@@ -139,10 +149,15 @@ export default function StepExportacao({
           </div>
           <div className="flex flex-col gap-2">
             {(data.analistaAE ?? []).map((analista, index) => (
-              <div className="relative" key={`ae-${index}`}>
+              <div
+                className="relative"
+                data-error-path={`analistaAE.${index}`}
+                key={`ae-${index}`}
+              >
                 <ResponsiblePicker
                   label={`Analista AE ${index + 1}`}
                   value={analista}
+                  error={errors[`analistaAE.${index}`]}
                   onChange={(value) => {
                     const next = [...(data.analistaAE ?? [])];
                     next[index] = value;
@@ -176,13 +191,13 @@ export default function StepExportacao({
           error={errors["produtosExportados"]}
         >
           <TextArea
+            name="produtosExportados"
             value={data.produtosExportados}
             onChange={(e) => update("produtosExportados", e.target.value)}
           />
         </Field>
-      </div>
-
-      <div className="flex flex-col gap-5">
+      </FormSection>
+      <FormSection title="Locais da operação" icon={MapPin}>
         <p className="text-sm text-muted-foreground sm:text-base">
           Locais brasileiros da operação. Os campos abaixo são opcionais e
           combinam as localidades atendidas pela Casco com as localidades ativas
@@ -234,31 +249,40 @@ export default function StepExportacao({
             localidades da Casco continuam disponíveis.
           </p>
         ) : null}
-      </div>
-
-      <div className="flex flex-col gap-5">
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() =>
-            update("ncms", [
-              ...data.ncms,
-              { codigo: "", possuiBeneficio: null, descricaoBeneficio: "" },
-            ])
-          }
-        >
-          + Adicionar NCM
-        </Button>
+      </FormSection>
+      <FormSection
+        icon={Boxes}
+        title="NCMs da exportação"
+        actions={
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() =>
+              update("ncms", [
+                ...data.ncms,
+                { codigo: "", possuiBeneficio: null, descricaoBeneficio: "" },
+              ])
+            }
+          >
+            + Adicionar NCM
+          </Button>
+        }
+      >
         <div className="grid gap-3">
           {data.ncms.map((item, index) => (
-            <Card key={index} className="gap-4 p-4">
+            <Card key={index} className="gap-4 border-0 p-4 shadow-none">
               <Grid columns={2}>
                 <Field
                   label={index === 0 ? "NCM principal" : `NCM ${index + 1}`}
                   required
-                  error={index === 0 ? errors["ncms"] : undefined}
+                  error={
+                    errors[`ncms.${index}.codigo`] ??
+                    (index === 0 ? errors["ncms"] : undefined)
+                  }
                 >
                   <TextInput
+                    name={`ncms.${index}.codigo`}
                     value={formatNCM(item.codigo ?? "")}
                     onChange={(e) => {
                       const next = [...data.ncms];
@@ -327,14 +351,7 @@ export default function StepExportacao({
             />
           </Field>
         </div>
-      </div>
-
-      <Field label="Observações" hint="Campo opcional">
-        <TextArea
-          value={data.observacaoNcms ?? ""}
-          onChange={(e) => update("observacaoNcms", e.target.value)}
-        />
-      </Field>
-    </main>
+      </FormSection>
+    </div>
   );
 }

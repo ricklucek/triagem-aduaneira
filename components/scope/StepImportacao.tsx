@@ -1,5 +1,15 @@
 "use client";
 
+import {
+  Boxes,
+  UsersRound,
+  ReceiptText,
+  Ship,
+  FileCheck2,
+  Landmark,
+  Link2,
+} from "lucide-react";
+import { FormSection } from "./FormSection";
 import { EscopoForm } from "@/domain/scope/types";
 import ContaBancariaBlock from "./blocks/ContaBancariaBlock";
 import SearchableCheckboxMenu from "./blocks/SearchableCheckboxMenu";
@@ -182,15 +192,16 @@ export default function StepImportacao({
   }
 
   return (
-    <main className="flex flex-col gap-10">
-      <div className="flex flex-col gap-5">
-        <p className="text-sm text-muted-foreground sm:text-base">
-          Regras e parâmetros da operação de importação.
-        </p>
-        <Grid columns={1}>
+    <div className="grid min-w-0 grid-cols-1 gap-4">
+      <FormSection icon={UsersRound} title="Equipe e produtos">
+        <Grid columns={2}>
           <div className="flex flex-col gap-5">
             {data.analistaDA.map((analista, index) => (
-              <div className="relative" key={`da-${index}`}>
+              <div
+                className="relative"
+                data-error-path={`analistaDA.${index}`}
+                key={`da-${index}`}
+              >
                 <ResponsiblePicker
                   label={`Analista DA ${index + 1}`}
                   value={analista}
@@ -200,7 +211,10 @@ export default function StepImportacao({
                     update("analistaDA", next);
                   }}
                   options={responsaveis}
-                  error={index === 0 ? errors["analistaDA"] : undefined}
+                  error={
+                    errors[`analistaDA.${index}`] ??
+                    (index === 0 ? errors["analistaDA"] : undefined)
+                  }
                   onRemove={() => {
                     const next = [...data.analistaDA];
                     next.splice(index, 1);
@@ -213,6 +227,7 @@ export default function StepImportacao({
             <Button
               type="button"
               variant="outline"
+              name="analistaDA"
               onClick={() => update("analistaDA", [...data.analistaDA, ""])}
             >
               + Analista DA
@@ -220,10 +235,15 @@ export default function StepImportacao({
           </div>
           <div className="flex flex-col gap-2">
             {(data.analistaAE ?? []).map((analista, index) => (
-              <div className="relative" key={`ae-${index}`}>
+              <div
+                className="relative"
+                data-error-path={`analistaAE.${index}`}
+                key={`ae-${index}`}
+              >
                 <ResponsiblePicker
                   label={`Analista AE ${index + 1}`}
                   value={analista}
+                  error={errors[`analistaAE.${index}`]}
                   onChange={(value) => {
                     const next = [...(data.analistaAE ?? [])];
                     next[index] = value;
@@ -256,35 +276,45 @@ export default function StepImportacao({
           error={errors["produtosImportados"]}
         >
           <TextArea
+            name="produtosImportados"
             value={data.produtosImportados ?? ""}
             onChange={(e) => update("produtosImportados", e.target.value)}
           />
         </Field>
-      </div>
-
-      <div className="flex flex-col gap-5">
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() =>
-            update("ncms", [
-              ...data.ncms,
-              { codigo: "", possuiBeneficio: null, descricaoBeneficio: "" },
-            ])
-          }
-        >
-          + Adicionar NCM
-        </Button>
+      </FormSection>
+      <FormSection
+        icon={Boxes}
+        title="NCMs da importação"
+        actions={
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() =>
+              update("ncms", [
+                ...data.ncms,
+                { codigo: "", possuiBeneficio: null, descricaoBeneficio: "" },
+              ])
+            }
+          >
+            + Adicionar NCM
+          </Button>
+        }
+      >
         <div className="grid gap-3">
           {data.ncms.map((item, index) => (
-            <Card key={index} className="gap-4 p-4">
+            <Card key={index} className="gap-4 border-0 p-4 shadow-none">
               <Grid columns={2}>
                 <Field
                   label={index === 0 ? "NCM principal" : `NCM ${index + 1}`}
                   required
-                  error={index === 0 ? errors["ncms"] : undefined}
+                  error={
+                    errors[`ncms.${index}.codigo`] ??
+                    (index === 0 ? errors["ncms"] : undefined)
+                  }
                 >
                   <TextInput
+                    name={`ncms.${index}.codigo`}
                     value={formatNCM(item.codigo ?? "")}
                     onChange={(e) => {
                       const next = [...data.ncms];
@@ -353,52 +383,54 @@ export default function StepImportacao({
             />
           </Field>
         </div>
-      </div>
-
-      <Grid columns={3}>
-        <Field
-          label="Importador tem vínculo com o exportador"
-          required
-          error={errors["vinculoComExportador"]}
-        >
-          <Select
-            value={data.vinculoComExportador}
-            onChange={(e) => update("vinculoComExportador", e.target.value)}
+      </FormSection>
+      <FormSection icon={Link2} title="Vínculo e trânsito aduaneiro">
+        <Grid columns={3}>
+          <Field
+            label="Importador tem vínculo com o exportador"
+            required
+            error={errors["vinculoComExportador"]}
           >
-            <option value="SIM">Sim</option>
-            <option value="NAO">Não</option>
-          </Select>
-        </Field>
-        <Field
-          label="Necessidade de DTA"
-          required
-          error={errors["necessidadeDta"]}
-        >
-          <Select
-            value={data.necessidadeDta ?? ""}
-            onChange={(e) => update("necessidadeDta", e.target.value || null)}
+            <Select
+              value={data.vinculoComExportador}
+              onChange={(e) => update("vinculoComExportador", e.target.value)}
+            >
+              <option value="SIM">Sim</option>
+              <option value="NAO">Não</option>
+            </Select>
+          </Field>
+          <Field
+            label="Necessidade de DTA"
+            required
+            error={errors["necessidadeDta"]}
           >
-            <option value="">Selecione</option>
-            <option value="SIM">Sim</option>
-            <option value="NAO">Não</option>
-          </Select>
-        </Field>
-        <Field
-          label="Necessidade de DTC"
-          required
-          error={errors["necessidadeDtc"]}
-        >
-          <Select
-            value={data.necessidadeDtc ?? ""}
-            onChange={(e) => update("necessidadeDtc", e.target.value || null)}
+            <Select
+              name="necessidadeDta"
+              value={data.necessidadeDta ?? ""}
+              onChange={(e) => update("necessidadeDta", e.target.value || null)}
+            >
+              <option value="">Selecione</option>
+              <option value="SIM">Sim</option>
+              <option value="NAO">Não</option>
+            </Select>
+          </Field>
+          <Field
+            label="Necessidade de DTC"
+            required
+            error={errors["necessidadeDtc"]}
           >
-            <option value="">Selecione</option>
-            <option value="SIM">Sim</option>
-            <option value="NAO">Não</option>
-          </Select>
-        </Field>
-      </Grid>
-
+            <Select
+              name="necessidadeDtc"
+              value={data.necessidadeDtc ?? ""}
+              onChange={(e) => update("necessidadeDtc", e.target.value || null)}
+            >
+              <option value="">Selecione</option>
+              <option value="SIM">Sim</option>
+              <option value="NAO">Não</option>
+            </Select>
+          </Field>
+        </Grid>
+      </FormSection>
       <SearchableCheckboxMenu
         title="Modais"
         searchLabel="Pesquisar modal"
@@ -433,13 +465,14 @@ export default function StepImportacao({
         error={errors["locaisDesembaraco"] || errors["outroLocalDesembaraco"]}
       />
 
-      <div className="flex flex-col gap-5">
+      <FormSection title="Licenciamento" icon={FileCheck2}>
         <Field
           label="Necessidade de LI/LPCO"
           required
           error={errors["necessidadeLiLpco"]}
         >
           <Select
+            name="necessidadeLiLpco"
             value={data.necessidadeLiLpco}
             onChange={(e) => update("necessidadeLiLpco", e.target.value)}
           >
@@ -462,12 +495,8 @@ export default function StepImportacao({
             />
           </>
         ) : null}
-      </div>
-
-      <div className="flex flex-col gap-5">
-        <h2 className="text-xl font-semibold tracking-tight">
-          Impostos Federais
-        </h2>
+      </FormSection>
+      <FormSection title="Impostos Federais" icon={ReceiptText}>
         <Grid columns={2}>
           <Field label="Conta para pagamento" required>
             <Select
@@ -502,7 +531,7 @@ export default function StepImportacao({
           />
         ) : null}
         {(["ii", "ipi", "pis", "cofins"] as const).map((tributo) => (
-          <Card key={tributo}>
+          <Card key={tributo} className="border-0 p-4 shadow-none">
             <Grid columns={2}>
               <Field
                 label={tributo.toUpperCase()}
@@ -510,6 +539,7 @@ export default function StepImportacao({
                 error={errors[`impostosFederais.${tributo}.regime`]}
               >
                 <Select
+                  name={`impostosFederais.${tributo}.regime`}
                   value={data.impostosFederais[tributo].regime ?? ""}
                   invalid={Boolean(
                     errors[`impostosFederais.${tributo}.regime`],
@@ -557,10 +587,8 @@ export default function StepImportacao({
             }
           />
         </Field>
-      </div>
-
-      <div className="flex flex-col gap-5">
-        <h2 className="text-xl font-semibold tracking-tight">AFRMM</h2>
+      </FormSection>
+      <FormSection title="AFRMM" icon={Ship}>
         <Grid columns={2}>
           <Field label="Conta para pagamento" required>
             <Select
@@ -578,6 +606,7 @@ export default function StepImportacao({
           </Field>
           <Field label="Regime" required error={errors["afrmm.regime"]}>
             <Select
+              name="afrmm.regime"
               value={afrmmData.regime ?? ""}
               invalid={Boolean(errors["afrmm.regime"])}
               onChange={(e) =>
@@ -626,10 +655,8 @@ export default function StepImportacao({
             onChange={(e) => update("afrmm.observacao", e.target.value)}
           />
         </Field>
-      </div>
-
-      <div className="flex flex-col gap-5">
-        <h2 className="text-xl font-semibold tracking-tight">ICMS</h2>
+      </FormSection>
+      <FormSection title="ICMS" icon={Landmark}>
         <Grid columns={2}>
           <Field label="Conta para pagamento" required>
             <Select
@@ -644,6 +671,7 @@ export default function StepImportacao({
           </Field>
           <Field label="Regime" required error={errors["icms.regime"]}>
             <Select
+              name="icms.regime"
               value={icmsData.regime ?? ""}
               invalid={Boolean(errors["icms.regime"])}
               onChange={(e) =>
@@ -674,7 +702,7 @@ export default function StepImportacao({
             onChange={(e) => update("icms.observacao", e.target.value)}
           />
         </Field>
-      </div>
+      </FormSection>
 
       <Grid columns={1}>
         <Field label="Destinação" required>
@@ -716,7 +744,7 @@ export default function StepImportacao({
               };
 
               return (
-                <Card key={destino} className="gap-4 p-4">
+                <Card key={destino} className="gap-4 border-0 p-4 shadow-none">
                   <h3 className="text-sm font-semibold">
                     {ICMS_DESTINATION_LABELS[destino] ?? destino}
                   </h3>
@@ -727,6 +755,7 @@ export default function StepImportacao({
                       error={errors[`icms.porDestinacao.${destino}.regime`]}
                     >
                       <Select
+                        name={`icms.porDestinacao.${destino}.regime`}
                         value={detalhe.regime ?? ""}
                         invalid={Boolean(
                           errors[`icms.porDestinacao.${destino}.regime`],
@@ -791,6 +820,6 @@ export default function StepImportacao({
           </div>
         ) : null}
       </Grid>
-    </main>
+    </div>
   );
 }

@@ -16,6 +16,7 @@ interface ResponsiblePickerProps {
   filterRoles?: string[];
   filterSetores?: string[];
   onRemove?: () => void;
+  required?: boolean;
   removeButton?: boolean;
 }
 
@@ -28,6 +29,7 @@ export function ResponsiblePicker({
   filterRoles,
   filterSetores,
   onRemove,
+  required,
   removeButton,
 }: ResponsiblePickerProps) {
   const [open, setOpen] = useState(false);
@@ -50,19 +52,19 @@ export function ResponsiblePicker({
   const selected = options.find((item) => item.id === value);
 
   return (
-    <div className="space-y-2">
+    <div className="min-w-0 space-y-2.5">
       <span
         className={cn(
-          "text-sm font-medium text-foreground",
+          "text-sm font-semibold text-foreground",
           error && "text-destructive",
         )}
       >
-        {label}
+        {label} {required && <span className="text-destructive">*</span>}
       </span>
       <div className="flex flex-row gap-5 w-full items-center">
         <div
           className={cn(
-            "rounded-xl border bg-background w-full",
+            "min-w-0 rounded-xl border bg-background w-full",
             error && "border-destructive bg-destructive/5",
           )}
         >
@@ -77,7 +79,10 @@ export function ResponsiblePicker({
                 : "Selecione um responsável"}
             </span>
             <ChevronDown
-              className={cn("size-4 transition-transform", open && "rotate-180")}
+              className={cn(
+                "size-4 transition-transform",
+                open && "rotate-180",
+              )}
             />
           </button>
           {open ? (
@@ -102,7 +107,7 @@ export function ResponsiblePicker({
                   >
                     <div>
                       <div className="font-medium">{item.nome}</div>
-                      <div className="text-xs opacity-80">
+                      <div className="text-xs wrap-anywhere opacity-80">
                         {item.email} • {item.role} • {item.setor}
                       </div>
                     </div>
@@ -117,17 +122,11 @@ export function ResponsiblePicker({
             </div>
           ) : null}
         </div>
-        {
-          removeButton && onRemove && (
-            <Button
-              type="button"
-              variant="outline"
-              onClick={onRemove}
-            >
-              <Trash2 color="red" />
-            </Button>
-          )
-        }
+        {removeButton && onRemove && (
+          <Button type="button" variant="outline" onClick={onRemove}>
+            <Trash2 color="red" />
+          </Button>
+        )}
       </div>
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
     </div>
