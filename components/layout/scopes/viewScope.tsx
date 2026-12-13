@@ -1877,7 +1877,12 @@ export default function ViewScope({ id }: { id: string }) {
             )}
           </div>
 
-          <div className="flex items-center gap-2 print:hidden">
+          <div className="flex flex-wrap items-center gap-2 print:hidden">
+            {scopeResponse?.client_id && (
+              <Button asChild variant="outline">
+                <Link href={`/scope/clients/${scopeResponse.client_id}`}>Ver cliente</Link>
+              </Button>
+            )}
             {scopeResponse?.status === "published" && attachments.data?.can_manage ? (
               <Button type="button" variant="outline" onClick={() => setUploadOpen(true)}>
                 <UploadCloud className="size-4" />Adicionar anexos

@@ -19,7 +19,7 @@ export default function Layout({
       <div className="flex min-h-0 flex-1">
         <AppSidebar navigation={scopeSidebarNavigation} />
 
-        <SidebarInset className="min-h-0 bg-background">
+        <SidebarInset className="min-h-0 min-w-0 bg-background">
           <Suspense>
             <main className="flex flex-1 bg-background">{children}</main>
           </Suspense>

@@ -10,6 +10,7 @@ import type { ScopeMetadataResponse } from "@/lib/api/types/scope-metadata";
 export type ScopeStatus = "draft" | "published" | "archived";
 export interface ScopeDetailResponse {
   id: string;
+  client_id?: string | null;
   draft: EscopoForm;
   created_by: {
     id: string;
