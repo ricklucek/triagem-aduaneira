@@ -68,10 +68,11 @@ export interface SaveScopeDraftPayload {
 }
 
 export type ScopeVersionsResponse = Array<{
-  id: string;
+  id?: string;
   version_number: number;
-  created_at: string;
-  created_by_id: string;
+  created_at?: string;
+  published_at?: string;
+  created_by_id?: string;
 }>;
 
 export interface ScopeSummaryApi {

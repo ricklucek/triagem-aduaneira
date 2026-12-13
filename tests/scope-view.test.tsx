@@ -15,7 +15,19 @@ const state = vi.hoisted(() => ({
   role: "admin",
   archived: false,
   partial: false,
-  versions: vi.fn(() => ({ data: [] })),
+  versions: vi.fn((id: string | null) => ({
+    data: id
+      ? [
+          {
+            id: "v4",
+            version_number: 4,
+            created_at: "2026-12-11T02:20:00Z",
+            created_by_id: "a1",
+          },
+          { version_number: 3, published_at: "2026-12-03T18:00:00Z" },
+        ]
+      : undefined,
+  })),
 }));
 vi.mock("next/navigation", () => ({
   usePathname: () => "/scope/view/s1",
@@ -117,9 +129,10 @@ describe("Consulta de escopos", () => {
     expect(state.versions).not.toHaveBeenCalledWith("s1");
     fireEvent.click(screen.getByRole("button", { name: "Versão 4" }));
     expect(state.versions).toHaveBeenCalledWith("s1");
-    expect(screen.getByRole("dialog").textContent).toContain(
-      "Nenhuma publicação registrada.",
-    );
+    const history = within(screen.getByRole("dialog"));
+    expect(history.getByText(/10\/12\/2026/)).toBeTruthy();
+    expect(history.getByText(/03\/12\/2026/)).toBeTruthy();
+    expect(history.getByText("Ana Lima")).toBeTruthy();
   });
 
   it("preserva links de serviço e exporta as demais abas uma vez, sem a senha revelada", () => {

@@ -88,12 +88,15 @@ function Publications({
                     ? record.created_by?.nome
                     : undefined);
                 return (
-                  <li key={v.id} className="grid gap-1 py-4">
+                  <li
+                    key={v.id ?? v.version_number}
+                    className="grid gap-1 py-4"
+                  >
                     <span className="font-semibold">
                       Versão {v.version_number}
                     </span>
                     <span className="text-muted-foreground">
-                      {scopeTime(v.created_at)}
+                      {scopeTime(v.published_at ?? v.created_at)}
                     </span>
                     {author && <span className="wrap-anywhere">{author}</span>}
                   </li>
