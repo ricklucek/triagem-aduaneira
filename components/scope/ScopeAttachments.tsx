@@ -152,6 +152,7 @@ function AttachmentUploader({
     setBusy(true);
     onBusyChange(true);
     const pending = [...items];
+    let sent = 0;
     async function worker() {
       let item: QueueItem | undefined;
       while (mounted.current && (item = pending.shift())) {
@@ -194,6 +195,7 @@ function AttachmentUploader({
           if (!mounted.current) break;
           update(current.id, { status: "confirming", progress: 100 });
           await scopeAttachmentApi.complete(scopeId, plan.grant.id);
+          sent++;
           plans.current.delete(current.id);
           update(current.id, { status: "done", progress: 100 });
         } catch (error) {
@@ -216,6 +218,12 @@ function AttachmentUploader({
         Array.from({ length: Math.min(3, items.length) }, worker),
       );
       if (mounted.current) await onChanged();
+      if (mounted.current && sent) {
+        setQueue((rows) => rows.filter((row) => row.status !== "done"));
+        toast.success(
+          sent === 1 ? "Anexo enviado." : `${sent} anexos enviados.`,
+        );
+      }
     } finally {
       busyRef.current = false;
       if (mounted.current) {
@@ -248,10 +256,7 @@ function AttachmentUploader({
           progress: 0,
         });
     }
-    setQueue((current) => [
-      ...current.filter((item) => item.status !== "done"),
-      ...accepted,
-    ]);
+    setQueue((current) => [...current, ...accepted]);
     void run(accepted);
   }
 
@@ -298,25 +303,39 @@ function AttachmentUploader({
           if (!busy) select(event.dataTransfer.files);
         }}
         className={cn(
-          "flex min-h-44 w-full flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed p-6 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-wait disabled:opacity-60",
+          "flex min-h-36 w-full cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed px-4 py-5 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-wait disabled:opacity-60",
           dragging
             ? "border-action bg-action/10"
-            : "border-border bg-muted/20 hover:border-action hover:bg-muted/40",
+            : "border-muted-foreground/35 bg-muted/40 hover:border-action hover:bg-action/5",
         )}
       >
-        <UploadCloud className="size-9 text-muted-foreground" />
-        <span className="font-semibold">
-          {busy
-            ? "Enviando arquivos..."
-            : "Arraste os arquivos ou clique para selecionar"}
+        <UploadCloud
+          aria-hidden="true"
+          className="size-7 text-muted-foreground"
+        />
+        <span className="text-sm font-medium">
+          {busy ? (
+            "Enviando arquivos..."
+          ) : (
+            <>
+              Arraste os arquivos ou{" "}
+              <span className="font-semibold text-casco-red dark:text-red-300">
+                clique para selecionar
+              </span>
+            </>
+          )}
         </span>
-        <span className="text-sm text-muted-foreground">
+        <span className="text-xs text-muted-foreground">
           Até {limits.max_batch} arquivos por seleção ·{" "}
           {fileSize(limits.max_bytes)} por arquivo
         </span>
-        <span className="max-w-lg text-xs text-muted-foreground">
-          PDF, XML, planilhas, documentos, textos e imagens
-        </span>
+        {limits.extensions.length > 0 && (
+          <span className="max-w-xl text-xs text-muted-foreground">
+            {limits.extensions
+              .map((ext) => ext.replace(/^\./, "").toUpperCase())
+              .join(", ")}
+          </span>
+        )}
       </button>
       {queue.length ? (
         <div className="grid gap-2" aria-live="polite">
@@ -448,15 +467,11 @@ export function ScopeAttachments({
   scopeId,
   resource,
   inlineUpload = false,
-  uploadOpen = false,
-  onUploadOpenChange,
   onBusyChange,
 }: {
   scopeId: string;
   resource: ScopeAttachmentResource;
   inlineUpload?: boolean;
-  uploadOpen?: boolean;
-  onUploadOpenChange?: (open: boolean) => void;
   onBusyChange?: (busy: boolean) => void;
 }) {
   const { data, error, isLoading, mutate } = resource;
@@ -510,14 +525,15 @@ export function ScopeAttachments({
     }
   }
 
-  const uploader = data?.can_manage ? (
-    <AttachmentUploader
-      scopeId={scopeId}
-      limits={data.limits}
-      onChanged={mutate}
-      onBusyChange={changeBusy}
-    />
-  ) : null;
+  const uploader =
+    inlineUpload && data?.enabled && data.can_manage ? (
+      <AttachmentUploader
+        scopeId={scopeId}
+        limits={data.limits}
+        onChanged={mutate}
+        onBusyChange={changeBusy}
+      />
+    ) : null;
 
   return (
     <div className="grid gap-4" data-export-ignore>
@@ -527,7 +543,8 @@ export function ScopeAttachments({
             Anexos{data ? ` (${data.items.length})` : ""}
           </h3>
           <p className="text-sm text-muted-foreground">
-            Documentos complementares do cliente. O envio é opcional.
+            Documentos complementares do cliente.
+            {uploader && " O envio é opcional."}
           </p>
         </div>
         <div className="flex items-center gap-1 print:hidden">
@@ -576,8 +593,8 @@ export function ScopeAttachments({
           O envio de anexos está indisponível no momento.
         </p>
       ) : null}
-      {inlineUpload ? uploader : null}
-      {data && !data.items.length ? (
+      {uploader}
+      {data && !data.items.length && !uploader && data.enabled ? (
         <div className="flex flex-col items-center gap-2 rounded-xl border p-8 text-center text-muted-foreground">
           <FolderOpen className="size-8" />
           <p className="text-sm">Nenhum anexo adicionado.</p>
@@ -585,7 +602,9 @@ export function ScopeAttachments({
       ) : null}
       <div
         className={
-          gallery ? "grid gap-3 sm:grid-cols-2 xl:grid-cols-3" : "grid gap-2"
+          gallery
+            ? "grid gap-3 empty:hidden sm:grid-cols-2 xl:grid-cols-3"
+            : "grid gap-2 empty:hidden"
         }
       >
         {(data?.items ?? []).map((file) => (
@@ -644,41 +663,6 @@ export function ScopeAttachments({
           </article>
         ))}
       </div>
-      {!inlineUpload ? (
-        <Dialog
-          open={uploadOpen}
-          onOpenChange={(open) => {
-            if (!busy) onUploadOpenChange?.(open);
-          }}
-        >
-          <DialogContent
-            className="max-h-[85vh] overflow-y-auto sm:max-w-2xl"
-            showCloseButton={!busy}
-          >
-            <DialogHeader>
-              <DialogTitle>Adicionar anexos</DialogTitle>
-              <DialogDescription>
-                Envie documentos para este escopo sem alterar sua publicação.
-              </DialogDescription>
-            </DialogHeader>
-            {uploader ?? (
-              <p className="text-sm text-muted-foreground">
-                O envio não está disponível para este escopo.
-              </p>
-            )}
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={busy}
-                onClick={() => onUploadOpenChange?.(false)}
-              >
-                Concluir
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-      ) : null}
       <Dialog
         open={Boolean(toRemove)}
         onOpenChange={(open) => {

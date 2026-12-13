@@ -12,7 +12,6 @@ import {
   Copy,
   History,
   Pencil,
-  UploadCloud,
   UserRound,
 } from "lucide-react";
 import { useState } from "react";
@@ -113,12 +112,10 @@ function Publications({
 export function ScopeHeading({
   record,
   people,
-  upload,
   children,
 }: {
   record: ScopeDetailResponse;
   people: ScopeResponsible[];
-  upload?: () => void;
   children: React.ReactNode;
 }) {
   const router = useRouter();
@@ -141,94 +138,103 @@ export function ScopeHeading({
   }
   return (
     <div className="min-w-0 space-y-5 pb-5">
-      <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
-        <button
+      <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-4 @3xl:grid-cols-[auto_minmax(0,1fr)_auto] @3xl:gap-x-4 print:block">
+        <Button
           type="button"
-          className="flex size-9 items-center justify-center gap-2 rounded text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground @lg:w-auto @lg:hover:bg-transparent"
+          variant="ghost"
+          size="icon"
+          className="-ml-2 rounded-lg text-muted-foreground print:hidden"
           title="Voltar"
+          aria-label="Voltar"
           onClick={() =>
             window.history.length > 1
               ? router.back()
               : router.push("/scope/list")
           }
         >
-          <ArrowLeft className="size-4" />
-          <span className="sr-only @lg:not-sr-only">Voltar</span>
-        </button>
-        <div className="flex flex-wrap gap-2">
-          {upload && !inactive && (
-            <Button variant="outline" onClick={upload} title="Adicionar anexos">
-              <UploadCloud />
-              <span className="sr-only @lg:not-sr-only">Adicionar anexos</span>
-            </Button>
-          )}
+          <ArrowLeft className="size-[1.125rem]" />
+        </Button>
+        <div className="col-span-full row-start-2 flex min-w-0 items-start gap-4 @3xl:col-span-1 @3xl:col-start-2 @3xl:row-start-1">
+          <div className="hidden shrink-0 rounded-2xl bg-casco-red/10 p-3.5 text-casco-red @lg:block dark:text-red-300">
+            <Building2 className="size-7" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <h1 className="font-heading text-xl font-bold tracking-tight wrap-anywhere @lg:text-2xl @6xl:text-[1.65rem]">
+                {company.name}
+              </h1>
+              <span
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold",
+                  inactive
+                    ? "bg-muted text-muted-foreground"
+                    : record.status === "published"
+                      ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                      : "bg-amber-500/10 text-amber-700 dark:text-amber-300",
+                )}
+              >
+                <span className="size-1.5 rounded-full bg-current" />
+                {statuses[record.status]}
+              </span>
+            </div>
+            {company.alias && (
+              <p className="mt-1 text-sm font-medium wrap-anywhere text-muted-foreground @lg:text-base">
+                {company.alias}
+              </p>
+            )}
+            <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+              {company.document && (
+                <span className="inline-flex items-center gap-1 tabular-nums">
+                  <span className="text-muted-foreground">CNPJ</span>{" "}
+                  {company.document}
+                  <Button
+                    aria-label="Copiar CNPJ"
+                    title="Copiar CNPJ"
+                    variant="ghost"
+                    size="icon-xs"
+                    className="text-muted-foreground print:hidden"
+                    onClick={copy}
+                  >
+                    {copied ? <Check /> : <Copy />}
+                  </Button>
+                </span>
+              )}
+              {record.client_id && (
+                <Link
+                  href={"/scope/clients/" + record.client_id}
+                  className="inline-flex items-center gap-1 font-medium text-action hover:underline print:hidden"
+                >
+                  Ver cliente <ArrowUpRight className="size-4" />
+                </Link>
+              )}
+            </div>
+          </div>
+        </div>
+        <div
+          role="group"
+          aria-label="Ações do escopo"
+          className="col-start-2 row-start-1 inline-flex items-center justify-self-end rounded-xl border bg-card p-1 @3xl:col-start-3 print:hidden"
+        >
           {children}
           {editable && (
-            <Button asChild>
-              <Link href={"/scope/" + record.id + "?step=SOBRE_EMPRESA"}>
-                <Pencil />
-                <span>
-                  Editar<span className="sr-only @lg:not-sr-only"> escopo</span>
-                </span>
-              </Link>
-            </Button>
-          )}
-        </div>
-      </div>
-      <div className="flex items-start gap-4">
-        <div className="hidden shrink-0 rounded-2xl bg-casco-red/10 p-3.5 text-casco-red @lg:block dark:text-red-300">
-          <Building2 className="size-7" />
-        </div>
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <h1 className="font-heading text-xl font-bold tracking-tight wrap-anywhere @lg:text-2xl @6xl:text-[1.65rem]">
-              {company.name}
-            </h1>
-            <span
-              className={cn(
-                "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold",
-                inactive
-                  ? "bg-muted text-muted-foreground"
-                  : record.status === "published"
-                    ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-                    : "bg-amber-500/10 text-amber-700 dark:text-amber-300",
-              )}
-            >
-              <span className="size-1.5 rounded-full bg-current" />
-              {statuses[record.status]}
-            </span>
-          </div>
-          {company.alias && (
-            <p className="mt-1 text-sm font-medium wrap-anywhere text-muted-foreground @lg:text-base">
-              {company.alias}
-            </p>
-          )}
-          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-            {company.document && (
-              <span className="inline-flex items-center gap-1 tabular-nums">
-                <span className="text-muted-foreground">CNPJ</span>{" "}
-                {company.document}
-                <Button
-                  aria-label="Copiar CNPJ"
-                  title="Copiar CNPJ"
-                  variant="ghost"
-                  size="icon-xs"
-                  className="text-muted-foreground print:hidden"
-                  onClick={copy}
-                >
-                  {copied ? <Check /> : <Copy />}
-                </Button>
-              </span>
-            )}
-            {record.client_id && (
-              <Link
-                href={"/scope/clients/" + record.client_id}
-                className="inline-flex items-center gap-1 font-medium text-action hover:underline print:hidden"
+            <>
+              <span className="mx-1 h-4 w-px bg-border" aria-hidden="true" />
+              <Button
+                asChild
+                variant="ghost"
+                size="sm"
+                className="rounded-lg text-casco-red hover:bg-casco-red/10 hover:text-casco-red dark:text-red-300 dark:hover:text-red-200"
               >
-                Ver cliente <ArrowUpRight className="size-4" />
-              </Link>
-            )}
-          </div>
+                <Link
+                  href={"/scope/" + record.id + "?step=SOBRE_EMPRESA"}
+                  aria-label="Editar escopo"
+                >
+                  <Pencil />
+                  Editar
+                </Link>
+              </Button>
+            </>
+          )}
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-muted-foreground">

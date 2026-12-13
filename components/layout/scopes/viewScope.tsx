@@ -24,6 +24,7 @@ import {
   Warehouse,
   type LucideIcon,
   CheckCircle2,
+  ChevronDown,
   Download,
   Eye,
   EyeOff,
@@ -1885,7 +1886,6 @@ function ScopeDetails({
 
 export default function ViewScope({ id }: { id: string }) {
   const router = useRouter();
-  const [uploadOpen, setUploadOpen] = useState(false);
   const [exporting, setExporting] = useState<"pdf" | "excel" | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
 
@@ -1963,17 +1963,14 @@ export default function ViewScope({ id }: { id: string }) {
           <ScopeHeading
             record={scopeResponse}
             people={metadata?.responsaveis ?? []}
-            upload={
-              scopeResponse.status === "published" &&
-              attachments.data?.can_manage
-                ? () => setUploadOpen(true)
-                : undefined
-            }
           >
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button
-                  variant="outline"
+                  variant="ghost"
+                  size="sm"
+                  className="rounded-lg text-foreground data-[state=open]:bg-muted"
+                  aria-busy={Boolean(exporting)}
                   disabled={Boolean(exporting) || loadingPeople}
                 >
                   {exporting ? (
@@ -1981,7 +1978,11 @@ export default function ViewScope({ id }: { id: string }) {
                   ) : (
                     <Download />
                   )}
-                  {exporting ? "Gerando arquivo..." : "Baixar"}
+                  {exporting ? "Gerando…" : "Baixar"}
+                  <ChevronDown
+                    aria-hidden="true"
+                    className="size-3.5 text-muted-foreground"
+                  />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-52">
@@ -2015,8 +2016,7 @@ export default function ViewScope({ id }: { id: string }) {
             <ScopeAttachments
               scopeId={id}
               resource={attachments}
-              uploadOpen={uploadOpen}
-              onUploadOpenChange={setUploadOpen}
+              inlineUpload={scopeResponse.status === "published"}
             />
           }
         />

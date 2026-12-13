@@ -130,8 +130,8 @@ describe("Consulta de escopos", () => {
       screen.getByRole("link", { name: "Editar escopo" }).getAttribute("href"),
     ).toBe("/scope/s1?step=SOBRE_EMPRESA");
     expect(
-      screen.getByRole("button", { name: "Adicionar anexos" }),
-    ).toBeTruthy();
+      screen.queryByRole("button", { name: "Adicionar anexos" }),
+    ).toBeNull();
     expect(state.versions).not.toHaveBeenCalledWith("s1");
     fireEvent.click(screen.getByRole("button", { name: "Versão 4" }));
     expect(state.versions).toHaveBeenCalledWith("s1");
@@ -139,6 +139,23 @@ describe("Consulta de escopos", () => {
     expect(history.getByText(/10\/12\/2026/)).toBeTruthy();
     expect(history.getByText(/03\/12\/2026/)).toBeTruthy();
     expect(history.getByText("Ana Lima")).toBeTruthy();
+  });
+
+  it("permite selecionar vários anexos diretamente na aba, sem abrir um diálogo", () => {
+    state.query = "tab=anexos";
+    render(<ViewScope id="s1" />);
+    const attachments = within(screen.getByRole("region", { name: "Anexos" }));
+    const input = attachments.getByLabelText(
+      "Selecionar arquivos para anexar",
+    ) as HTMLInputElement;
+    const open = vi.spyOn(input, "click");
+    fireEvent.click(
+      attachments.getByRole("button", { name: /Arraste os arquivos/ }),
+    );
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(input.multiple).toBe(true);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(attachments.queryByText("Nenhum anexo adicionado.")).toBeNull();
   });
 
   it("oferece as mesmas seções diretamente no menu e no seletor, preservando o contexto da consulta", () => {
@@ -225,8 +242,9 @@ describe("Consulta de escopos", () => {
       ).toContain("Nenhuma operação cadastrada");
       expect(screen.queryByRole("link", { name: /Editar/ })).toBeNull();
       expect(
-        screen.queryByRole("button", { name: "Adicionar anexos" }),
+        screen.queryByLabelText("Selecionar arquivos para anexar"),
       ).toBeNull();
+      expect(screen.getByText("Nenhum anexo adicionado.")).toBeTruthy();
       expect(screen.getByRole("button", { name: "Baixar" })).toBeTruthy();
     },
   );
