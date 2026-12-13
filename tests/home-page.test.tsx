@@ -17,15 +17,17 @@ afterEach(() => {
 });
 
 describe("Página inicial da Casco", () => {
-  it("só oferece o painel quando existe uma visão para o nível da conta", () => {
-    for (const role of ["admin", "comercial"] as const) {
-      expect(resolveHome(role).path).toBe("/scope/dashboard");
+  it("mantém um padrão por nível e permite escolher o painel em todos eles", () => {
+    for (const role of [
+      "admin",
+      "comercial",
+      "operacao",
+      "credenciamento",
+    ] as const) {
+      expect(homePages(role).map((p) => p.path)).toContain("/scope/dashboard");
     }
-    for (const role of ["operacao", "credenciamento"] as const) {
-      expect(homePages(role).map((p) => p.path)).not.toContain(
-        "/scope/dashboard",
-      );
-    }
+    expect(resolveHome("admin").path).toBe("/scope/dashboard");
+    expect(resolveHome("comercial").path).toBe("/scope/dashboard");
     expect(resolveHome("operacao").path).toBe("/scope/list");
     expect(resolveHome("credenciamento").path).toBe("/scope/clients");
   });
@@ -38,7 +40,7 @@ describe("Página inicial da Casco", () => {
   });
 
   it("descarta uma tela indisponível depois de uma mudança de perfil", () => {
-    saveBrowserHome(admin, "dashboard");
+    saveBrowserHome(admin, "clients");
     expect(getBrowserHome({ ...admin, role: "operacao" }).path).toBe(
       "/scope/list",
     );

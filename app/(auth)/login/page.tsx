@@ -34,37 +34,29 @@ export default function LoginPage() {
 
   return (
     <main className="casco-login grid min-h-svh grid-rows-[auto_1fr] bg-card text-card-foreground md:grid-cols-2 md:grid-rows-1">
-      <div className="flex flex-col bg-casco-graphite text-white">
-        <div className="flex flex-1 flex-col justify-between gap-8 px-7 py-7 sm:px-12 md:gap-14 md:p-[5vw]">
-          <Image
-            src="/casco/logo-branco.png"
-            width={246}
-            height={51}
-            alt="Grupo Casco"
-            unoptimized
-            className="h-auto w-36 md:w-52"
-          />
-          <div className="hidden md:block">
-            <p className="font-heading text-[clamp(1.875rem,3.2vw,3.75rem)] leading-tight font-bold tracking-tight">
-              Gestão de escopos
-            </p>
-            <p className="mt-3 text-lg text-white/80">
-              Comércio exterior e logística
-            </p>
-          </div>
-        </div>
-        <div className="relative h-1 border-t-4 border-casco-red md:h-[46svh] md:min-h-56">
-          <Image
-            src="/casco/importacao.jpg"
-            alt=""
-            fill
-            unoptimized
-            className="hidden object-cover md:block"
-          />
-        </div>
+      <div className="relative isolate flex min-h-48 flex-col items-center justify-center overflow-hidden bg-casco-graphite text-center text-white">
+        <Image
+          src="/casco/logistica.webp"
+          alt=""
+          width={1536}
+          height={1024}
+          unoptimized
+          className="pointer-events-none absolute bottom-1/2 w-44 max-w-[90%] opacity-55 mix-blend-screen [mask-image:radial-gradient(ellipse_at_center,black_35%,transparent_76%)] md:bottom-[55%] md:w-[min(33vw,60svh,29rem)]"
+        />
+        <Image
+          src="/casco/logo-branco.png"
+          width={246}
+          height={51}
+          alt="Grupo Casco"
+          unoptimized
+          className="absolute top-1/2 h-auto w-36 md:w-[min(32vw,15.375rem)] md:-translate-y-1/2"
+        />
+        <p className="absolute top-[calc(50%+2.8rem)] font-heading text-base font-medium tracking-tight text-white/90 md:top-[calc(50%+3rem)] md:text-2xl">
+          Gestão de escopos
+        </p>
       </div>
 
-      <div className="flex items-center justify-center px-7 py-12 md:p-12">
+      <div className="flex items-center justify-center px-7 py-8 md:p-12">
         <form
           onSubmit={onSubmit}
           className="w-full max-w-sm"

@@ -13,8 +13,8 @@ const clients = { id: "clients", label: "Clientes", path: "/scope/clients" };
 const pagesByRole = {
   admin: [dashboard, list, mine, clients],
   comercial: [dashboard, list, mine, clients],
-  operacao: [list, mine, clients],
-  credenciamento: [clients, list, mine],
+  operacao: [list, mine, dashboard],
+  credenciamento: [clients, list, dashboard],
 } satisfies Record<UserRole, (typeof list)[]>;
 
 export function homePages(role: UserRole) {
