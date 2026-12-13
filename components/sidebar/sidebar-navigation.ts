@@ -10,6 +10,8 @@ import {
     FileCode2,
     History,
     User2,
+    UsersRound,
+    FolderOpen,
     UserCog,
     Truck,
 } from "lucide-react";
@@ -18,35 +20,12 @@ import { SidebarNavigation } from "./sidebar-types";
 
 export const scopeSidebarNavigation: SidebarNavigation = {
     navMain: [
-        {
-            title: "Dashboard",
-            url: "/scope/dashboard",
-            icon: LayoutDashboard,
-        },
-        {
-            title: "Histórico",
-            url: "/scope/history",
-            icon: History,
-        },
+        { title: "Visão geral", url: "/scope/dashboard", icon: LayoutDashboard },
+        { title: "Escopos", url: "/scope/list", icon: FileText },
+        { title: "Meus escopos", url: "/scope/my-scopes", icon: FolderOpen },
+        { title: "Clientes", url: "/scope/clients", icon: UsersRound },
+        { title: "Histórico", url: "/scope/history", icon: History },
     ],
-    settings: {
-        title: "Escopos",
-        icon: FileText,
-        items: [
-            {
-                title: "Lista",
-                url: "/scope/list",
-            },
-            {
-                title: "Clientes",
-                url: "/scope/clients",
-            },
-            {
-                title: "Meus Escopos",
-                url: "/scope/my-scopes",
-            },
-        ],
-    },
     action: {
         title: "Novo Escopo",
         url: "/scope/new",

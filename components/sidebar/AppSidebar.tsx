@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Image from "next/image";
 import { Bolt, ChevronLeft, LucideIcon } from "lucide-react";
 
 import {
@@ -15,10 +16,10 @@ import {
 import { NavMain } from "./nav-main";
 import { NavOthers } from "./nav-others";
 import { NavTool } from "./nav-tool";
-import { Separator } from "../ui/separator";
+
 import { SidebarNavigation } from "./sidebar-types";
 import { useRouter } from "next/navigation";
-import { hasRole } from "@/lib/auth/guard";
+import { useAuthSession } from "@/lib/auth/session-storage";
 
 type AppSidebarProps = React.ComponentProps<typeof Sidebar> & {
   navigation: SidebarNavigation;
@@ -43,6 +44,7 @@ export function AppSidebar({
   ...props
 }: AppSidebarProps) {
   const router = useRouter();
+  const session = useAuthSession();
 
   return (
     <Sidebar
@@ -50,7 +52,15 @@ export function AppSidebar({
       className="border-r border-sidebar-border bg-sidebar pt-16 text-sidebar-foreground"
       {...props}
     >
-      <SidebarHeader className="pb-6 flex items-center justify-center group-data-[collapsible=icon]:justify-center">
+      <SidebarHeader className="gap-4 border-b border-sidebar-border px-4 py-5 group-data-[collapsible=icon]:p-2">
+        <Image
+          src="/casco/logo-branco.png"
+          width={246}
+          height={51}
+          alt="Grupo Casco"
+          className="my-2 ml-2 h-auto w-40 group-data-[collapsible=icon]:hidden"
+          unoptimized
+        />
         {headerSlot == "tool-navigation" && <NavTool />}
         {headerSlot == "back-button" && (
           <SidebarMenuButton
@@ -59,7 +69,7 @@ export function AppSidebar({
             onClick={() => router.back()}
           >
             <div className="flex items-center gap-2">
-              <div className="text-primary size-8 rounded-full border flex items-center justify-center">
+              <div className="text-sidebar-foreground size-8 rounded-full border flex items-center justify-center">
                 <ChevronLeft className="size-5" />
               </div>
               <div className="flex flex-col text-left leading-tight">
@@ -71,8 +81,6 @@ export function AppSidebar({
           </SidebarMenuButton>
         )}
       </SidebarHeader>
-
-      <Separator />
 
       <SidebarContent>
         <div className="flex h-full flex-col justify-between">
@@ -86,9 +94,11 @@ export function AppSidebar({
         </div>
       </SidebarContent>
 
-      <SidebarFooter className="border-t border-sidebar-border">
-        <NavOthers items={hasRole("admin") ? footerItems : []} />
-      </SidebarFooter>
+      {session?.user.role === "admin" && (
+        <SidebarFooter className="border-t border-sidebar-border">
+          <NavOthers items={footerItems} />
+        </SidebarFooter>
+      )}
 
       <SidebarRail />
     </Sidebar>
