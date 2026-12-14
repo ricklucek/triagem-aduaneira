@@ -14,6 +14,7 @@ export interface AdminSettingsResponse {
   salarioMinimoVigente: number;
   dadosBancariosCasco: {
     banco: string;
+    nome_banco?: string;
     agencia: string;
     conta: string;
   };

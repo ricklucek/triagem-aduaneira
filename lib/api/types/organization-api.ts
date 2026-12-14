@@ -1,8 +1,15 @@
 import type { AdminSettingsResponse } from "@/lib/api/types/scope-metadata";
 
 export interface OrganizationMeResponse {
-  id: string;
-  nome: string;
+  organization: {
+    id: string;
+    nome: string;
+    slug: string;
+    cnpj: string | null;
+    email: string | null;
+    telefone: string | null;
+    ativo: boolean;
+  };
   fixedInfo: AdminSettingsResponse;
 }
 

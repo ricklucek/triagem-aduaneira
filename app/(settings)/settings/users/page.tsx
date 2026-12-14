@@ -82,13 +82,16 @@ type Panel =
 
 export default function SettingsUsersPage() {
   const session = useAuthSession();
-  const userId = useSearchParams().get("userId");
+  const params = useSearchParams();
+  const userId = params.get("userId");
+  const action = userId ? null : params.get("action");
   if (!session) return <PageLoading list label="Validando acesso…" />;
   if (session.user.role !== "admin")
     return <p className="p-6 text-sm">Acesso restrito ao administrador.</p>;
   return (
     <UserDirectory
-      key={session.user.id + ":" + userId}
+      key={session.user.id + ":" + userId + ":" + action}
+      action={action}
       current={session.user.id}
       userId={userId}
     />
@@ -96,9 +99,11 @@ export default function SettingsUsersPage() {
 }
 
 function UserDirectory({
+  action,
   current,
   userId,
 }: {
+  action: string | null;
   current: string;
   userId: string | null;
 }) {
@@ -106,7 +111,13 @@ function UserDirectory({
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<Status>("all");
   const [tagId, setTag] = useState("");
-  const [panel, setPanel] = useState<Panel | null>(null);
+  const [panel, setPanel] = useState<Panel | null>(
+    action === "new"
+      ? { type: "user" }
+      : action === "tags"
+        ? { type: "tags" }
+        : null,
+  );
   const accounts = useUsers({ include_inactive: true });
   const catalog = useUserTags(true);
   const refresh = async () => {

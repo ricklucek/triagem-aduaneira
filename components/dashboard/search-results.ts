@@ -52,12 +52,19 @@ export function shortcuts(role: UserRole, query: string) {
     });
   }
   if (role === "admin") {
+    const keywords: Record<string, string> = {
+      "/settings/general": "configurações gerais administração",
+      "/settings/users": "perfis equipe tags contas",
+      "/settings/prepostos": "contatos localidades tarifas credenciados",
+      "/settings/organization":
+        "dados bancários banco agência conta salário mínimo vigente informações fixas cnpj",
+    };
     pages.push(
       ...settingsSidebarNavigation.navMain.map((item) => ({
         ...item,
         icon: item.icon ?? Settings,
         detail: "Configurações",
-        keywords: item.url === "/settings/users" ? "perfis equipe tags" : "",
+        keywords: keywords[item.url],
       })),
     );
   }

@@ -163,13 +163,14 @@ function importPrepostoCities(
 const account = (
   v?: {
     banco?: string | null;
+    nome_banco?: string | null;
     agencia?: string | null;
     conta?: string | null;
   } | null,
 ) =>
-  !v || (!v.banco && !v.agencia && !v.conta)
+  !v || (!v.banco && !v.nome_banco && !v.agencia && !v.conta)
     ? null
-    : `Banco: ${text(v.banco)} • Agência: ${text(v.agencia)} • Conta: ${text(
+    : `Banco: ${text([v.banco, v.nome_banco].filter(Boolean).join(" · "))} • Agência: ${text(v.agencia)} • Conta: ${text(
         v.conta,
       )}`;
 

@@ -514,10 +514,12 @@ export default function StepImportacao({
           <Card className="gap-3 rounded-2xl border-border/80 p-4 shadow-none">
             <h3 className="text-sm font-semibold">Dados bancários da Casco</h3>
             <p className="text-sm text-muted-foreground">
-              Banco: {ctaBancariaCasco.banco ?? "-"}{" "}
-              {ctaBancariaCasco.nome_banco ?? "-"} • Agência:
-              {ctaBancariaCasco.agencia ?? "-"}
-              Conta: {ctaBancariaCasco.conta ?? "-"}
+              Banco:{" "}
+              {[ctaBancariaCasco.banco, ctaBancariaCasco.nome_banco]
+                .filter(Boolean)
+                .join(" · ") || "-"}{" "}
+              • Agência: {ctaBancariaCasco.agencia || "-"} • Conta:{" "}
+              {ctaBancariaCasco.conta || "-"}
             </p>
           </Card>
         ) : null}

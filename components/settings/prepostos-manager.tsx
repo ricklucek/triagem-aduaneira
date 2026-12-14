@@ -102,17 +102,23 @@ function filterCatalog(items: PrepostoAdmin[], filters: typeof defaultFilters) {
   });
 }
 
-export function PrepostosManager() {
+export function PrepostosManager({ action }: { action?: string }) {
   const session = useAuthSession();
   if (!session) return <PageLoading list label="Validando acesso…" />;
   if (session.user.role !== "admin")
     return <p className="p-6 text-sm">Acesso restrito ao administrador.</p>;
-  return <Directory key={session.user.id} />;
+  return <Directory key={session.user.id + ":" + action} action={action} />;
 }
 
-function Directory() {
+function Directory({ action }: { action?: string }) {
   const [filters, setFilters] = useState(defaultFilters);
-  const [panel, setPanel] = useState<Panel | null>(null);
+  const [panel, setPanel] = useState<Panel | null>(
+    action === "new"
+      ? { type: "edit", item: null, tab: "general" }
+      : action === "credentials"
+        ? { type: "credentials" }
+        : null,
+  );
   const { data, isLoading, error, mutate } = useSWR("settings:prepostos", () =>
     prepostosApi.list(),
   );

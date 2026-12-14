@@ -1,31 +1,22 @@
 "use client";
 
-import Link from "next/link";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { useAdminSettings } from "@/lib/api/hooks/use-dashboards";
-import type { UserRole } from "@/lib/api/types/auth-api";
-import { AdminFixedInfoSheet } from "@/components/settings/admin-fixed-info-sheet";
+import type { ReactNode } from "react";
+import { PageLoading } from "@/components/scope/PageLoading";
+import { useAuthSession } from "@/lib/auth/session-storage";
 
-export function SettingsHome({ role }: { role: UserRole }) {
-  const { data } = useAdminSettings();
-
+export function AdminSettingsPage({ children }: { children: ReactNode }) {
+  const session = useAuthSession();
+  if (!session) return <PageLoading list label="Validando acesso…" />;
+  if (session.user.role !== "admin")
+    return <p className="p-6 text-sm">Acesso restrito ao administrador.</p>;
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Configurações</CardTitle>
-      </CardHeader>
-      <CardContent className="grid max-w-xl gap-3">
-        {role === "admin" && data ? <AdminFixedInfoSheet initial={data} /> : null}
-        <Link href="/settings/prepostos">
-          <Button variant="outline" className="w-full justify-start">Contatos de prepostos</Button>
-        </Link>
-        {role === "admin" ? (
-          <Link href="/settings/users">
-            <Button variant="outline" className="w-full justify-start">Gerenciar usuários</Button>
-          </Link>
-        ) : null}
-      </CardContent>
-    </Card>
+    <main
+      key={session.user.id}
+      className="@container min-h-full w-full min-w-0 bg-muted/30"
+    >
+      <div className="mx-auto grid max-w-[1800px] min-w-0 grid-cols-1 gap-5 p-3 @lg:p-6 @5xl:p-8">
+        {children}
+      </div>
+    </main>
   );
 }
