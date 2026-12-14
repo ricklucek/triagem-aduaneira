@@ -1,8 +1,11 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useState } from "react";
 import {
-  BadgeDollarSign,
+  Contact,
+  Building2,
+  ShieldCheck,
+  Unlink,
   Link2,
   MapPin,
   PencilLine,
@@ -13,24 +16,21 @@ import {
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import useSWR from "swr";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  ConfirmRemoval,
+  apiError,
+  Check,
+  Field,
+  FormDialog,
+  money,
+  nullableText,
+  text,
+  type Removal,
+} from "./preposto-catalog";
+import { CredentialsSheet } from "./preposto-credentials";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+
 import {
   Sheet,
   SheetContent,
@@ -50,13 +50,13 @@ import type {
   PrepostoTariff,
 } from "@/lib/api/types/preposto-api";
 
+export type EditorTab = "general" | "contacts" | "localities" | "credentials";
 type Props = {
-  open: boolean;
   initial: PrepostoAdmin | null;
-  credentials: PrepostoCredential[];
-  onOpenChange: (open: boolean) => void;
+  tab: EditorTab;
+  localityId?: string;
+  onClose: () => void;
   onChanged: () => Promise<void>;
-  onCredentialsChanged: () => Promise<void>;
 };
 
 type TariffContext = {
@@ -64,29 +64,12 @@ type TariffContext = {
   tariff: PrepostoTariff | null;
 };
 
-function apiError(error: unknown) {
-  const candidate = error as {
-    response?: {
-      data?: { message?: string; errors?: Record<string, string[]> };
-    };
-    message?: string;
-  };
-  const errors = candidate.response?.data?.errors;
-  return (
-    (errors && Object.values(errors).flat()[0]) ||
-    candidate.response?.data?.message ||
-    candidate.message ||
-    "Não foi possível concluir a operação."
-  );
-}
-
 export function PrepostoEditor({
-  open,
   initial,
-  credentials,
-  onOpenChange,
+  tab,
+  localityId,
+  onClose,
   onChanged,
-  onCredentialsChanged,
 }: Props) {
   const toast = useToast();
   const [entity, setEntity] = useState<PrepostoAdmin | null>(initial);
@@ -96,23 +79,55 @@ export function PrepostoEditor({
     PrepostoLocality | null | undefined
   >();
   const [tariff, setTariff] = useState<TariffContext | undefined>();
-  const [credential, setCredential] = useState<
-    PrepostoCredential | null | undefined
-  >();
-  const [linkChoices, setLinkChoices] = useState<Record<string, string>>({});
 
-  useEffect(() => {
-    if (open) setEntity(initial);
-  }, [initial, open]);
+  const [catalog, setCatalog] = useState(false);
+  const [removal, setRemoval] = useState<Removal | null>(null);
+  const [stale, setStale] = useState(false);
+  const [selected, setSelected] = useState<string>(tab);
+  const credentials = useSWR(
+    selected === "localities" && entity?.localidades.length
+      ? "prepostos:credentials"
+      : null,
+    () => prepostosApi.listCredentials({ ativo: true }),
+  );
+  const locations = entity?.localidades ?? [];
+  const ordered = [...locations].sort(
+    (a, b) => Number(b.id === localityId) - Number(a.id === localityId),
+  );
 
-  async function refresh(prepostoId = entity?.id) {
-    if (!prepostoId) return;
-    const updated = await prepostosApi.get(prepostoId);
-    setEntity(updated);
-    await onChanged();
+  async function refresh() {
+    if (!entity) return;
+    await Promise.all([
+      onChanged(),
+      prepostosApi
+        .get(entity.id)
+        .then((updated) => {
+          setEntity(updated);
+          setStale(false);
+        })
+        .catch(() => setStale(true)),
+    ]);
   }
 
+  function remove(
+    name: string,
+    description: string,
+    action: () => Promise<void>,
+    unlink = false,
+  ) {
+    setRemoval({
+      name,
+      description,
+      action: unlink ? "Desvincular" : "Excluir",
+      submit: async () => {
+        await action();
+        toast.success(unlink ? "Vínculo removido." : "Registro excluído.");
+        await refresh();
+      },
+    });
+  }
   async function run(action: () => Promise<void>, message: string) {
+    if (busy) return;
     setBusy(true);
     try {
       await action();
@@ -136,8 +151,8 @@ export function PrepostoEditor({
     await run(
       async () => {
         if (entity) {
-          await prepostosApi.update(entity.id, payload);
-          await refresh(entity.id);
+          setEntity(await prepostosApi.update(entity.id, payload));
+          await onChanged();
         } else {
           const created = await prepostosApi.create(payload);
           setEntity(created);
@@ -177,6 +192,10 @@ export function PrepostoEditor({
     event.preventDefault();
     if (!entity) return;
     const form = new FormData(event.currentTarget);
+    if (!form.has("atende_importacao") && !form.has("atende_exportacao")) {
+      toast.error("Marque importação, exportação ou ambas para a localidade.");
+      return;
+    }
     const payload = {
       cidade: text(form, "cidade"),
       uf: nullableText(form, "uf")?.toUpperCase() ?? null,
@@ -248,204 +267,269 @@ export function PrepostoEditor({
     );
   }
 
-  async function saveCredential(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    const payload = {
-      nome: text(form, "nome"),
-      cpf: text(form, "cpf"),
-      registro_rfb: nullableText(form, "registro_rfb"),
-      categoria: text(form, "categoria") || "DESPACHANTE",
-      ativo: form.get("ativo") === "on",
-      observacoes: nullableText(form, "observacoes"),
-    };
-    await run(
-      async () => {
-        if (credential)
-          await prepostosApi.updateCredential(credential.id, payload);
-        else await prepostosApi.createCredential(payload);
-        setCredential(undefined);
-        await onCredentialsChanged();
-        if (entity) await refresh();
-      },
-      credential ? "Credenciado atualizado." : "Credenciado cadastrado.",
-    );
-  }
-
   return (
     <>
-      <Sheet open={open} onOpenChange={onOpenChange}>
-        <SheetContent className="w-full overflow-y-auto sm:max-w-4xl">
-          <SheetHeader>
-            <SheetTitle>
-              {entity ? `Gerenciar ${entity.nome}` : "Novo preposto"}
+      <Sheet
+        open
+        onOpenChange={(open) => {
+          if (!open && !busy) onClose();
+        }}
+      >
+        <SheetContent
+          showCloseButton={!busy}
+          className="w-full gap-0 bg-card sm:max-w-3xl"
+        >
+          <SheetHeader className="border-b p-5 pr-10">
+            <SheetTitle className="flex items-center gap-2 wrap-anywhere">
+              <Building2 className="size-5 shrink-0 text-action" />
+              {entity?.nome ?? "Novo preposto"}
             </SheetTitle>
             <SheetDescription>
-              As alterações de cada seção são salvas diretamente no catálogo.
+              {entity
+                ? "Salve as alterações em cada seção."
+                : "Cadastre o preposto para adicionar contatos, localidades e tarifas."}
             </SheetDescription>
           </SheetHeader>
-          <Tabs defaultValue="general" className="mt-6">
-            <TabsList className="h-auto w-full flex-wrap justify-start">
-              <TabsTrigger value="general">Dados gerais</TabsTrigger>
-              <TabsTrigger value="contacts" disabled={!entity}>
-                Contatos
-              </TabsTrigger>
-              <TabsTrigger value="localities" disabled={!entity}>
-                Localidades e tarifas
-              </TabsTrigger>
-              <TabsTrigger value="credentials" disabled={!entity}>
-                Credenciados
-              </TabsTrigger>
-            </TabsList>
-            <TabsContent value="general" className="pt-4">
-              <GeneralForm entity={entity} busy={busy} onSubmit={saveGeneral} />
-            </TabsContent>
-            <TabsContent value="contacts" className="space-y-4 pt-4">
-              <SectionHeader
-                title="Contatos"
-                action="Adicionar contato"
-                onAction={() => setContact(null)}
-              />
-              {entity?.contatos.map((item) => (
-                <RecordCard
-                  key={item.id}
-                  title={item.nome}
-                  description={
-                    [item.email, item.telefone, item.whatsapp]
-                      .filter(Boolean)
-                      .join(" · ") || "Sem canais informados"
-                  }
-                  badges={item.principal ? ["Principal"] : []}
-                  onEdit={() => setContact(item)}
-                  onDelete={() =>
-                    void run(async () => {
-                      await prepostosApi.removeContact(entity.id, item.id);
-                      await refresh();
-                    }, "Contato excluído.")
-                  }
+          {stale ? (
+            <div role="alert" className="space-y-3 p-5 text-sm">
+              Não foi possível atualizar os dados deste preposto.{" "}
+              <Button variant="outline" onClick={refresh}>
+                Tentar novamente
+              </Button>
+            </div>
+          ) : (
+            <Tabs
+              value={selected}
+              onValueChange={setSelected}
+              className="min-h-0 flex-1 gap-0"
+            >
+              <TabsList className="mx-3 my-3 grid w-auto max-sm:[&>button]:whitespace-normal max-sm:[&>button]:leading-tight max-sm:[&_svg]:hidden grid-cols-2 gap-1 bg-muted/60 group-data-[orientation=horizontal]/tabs:h-auto md:flex [&>button]:h-9 [&>button]:text-xs md:[&>button]:text-sm [&>button[data-state=active]]:text-action">
+                <TabsTrigger value="general">
+                  <Building2 />
+                  Dados gerais
+                </TabsTrigger>
+                <TabsTrigger value="contacts" disabled={!entity}>
+                  <Contact />
+                  Contatos
+                </TabsTrigger>
+                <TabsTrigger value="localities" disabled={!entity}>
+                  <MapPin />
+                  Localidades e tarifas
+                </TabsTrigger>
+                <TabsTrigger value="credentials" disabled={!entity}>
+                  <ShieldCheck />
+                  Credenciados
+                </TabsTrigger>
+              </TabsList>
+              <TabsContent
+                value="general"
+                forceMount
+                className="min-h-0 overflow-y-auto px-4 pb-5 data-[state=inactive]:hidden"
+              >
+                <GeneralForm
+                  key={entity?.id}
+                  entity={entity}
+                  busy={busy}
+                  onSubmit={saveGeneral}
                 />
-              ))}
-              {!entity?.contatos.length && (
-                <EmptyState text="Nenhum contato cadastrado." />
-              )}
-            </TabsContent>
-            <TabsContent value="localities" className="space-y-4 pt-4">
-              <SectionHeader
-                title="Localidades, valores e tarifas"
-                action="Adicionar localidade"
-                onAction={() => setLocality(null)}
-              />
-              {entity?.localidades.map((item) => (
-                <LocalityCard
-                  key={item.id}
-                  locality={item}
-                  credentials={credentials}
-                  linked={entity.credenciados.filter((entry) =>
-                    entry.localidade_ids.includes(item.id),
+              </TabsContent>
+              <TabsContent
+                value="contacts"
+                className="min-h-0 overflow-y-auto px-4 pb-5"
+              >
+                <fieldset disabled={busy} className="min-w-0 space-y-3">
+                  <SectionHeader
+                    title={"Contatos (" + (entity?.contatos.length ?? 0) + ")"}
+                    action="Adicionar contato"
+                    onAction={() => setContact(null)}
+                  />
+                  {entity?.contatos.map((item) => (
+                    <RecordCard
+                      key={item.id}
+                      title={item.nome}
+                      description={
+                        [
+                          item.email,
+                          item.telefone,
+                          item.whatsapp && "WhatsApp: " + item.whatsapp,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ") || "Sem canais informados"
+                      }
+                      badges={item.principal ? ["Principal"] : []}
+                      onEdit={() => setContact(item)}
+                      onDelete={() =>
+                        remove(
+                          "o contato " + item.nome,
+                          "Este contato será removido do cadastro de " +
+                            entity.nome +
+                            ".",
+                          () => prepostosApi.removeContact(entity.id, item.id),
+                        )
+                      }
+                    />
+                  ))}
+                  {!entity?.contatos.length && (
+                    <EmptyState text="Nenhum contato cadastrado." />
                   )}
-                  linkChoice={linkChoices[item.id] || ""}
-                  onLinkChoice={(value) =>
-                    setLinkChoices((current) => ({
-                      ...current,
-                      [item.id]: value,
-                    }))
-                  }
-                  onEdit={() => setLocality(item)}
-                  onDelete={() =>
-                    void run(async () => {
-                      await prepostosApi.removeLocality(entity.id, item.id);
-                      await refresh();
-                    }, "Localidade excluída.")
-                  }
-                  onNewTariff={() =>
-                    setTariff({ locality: item, tariff: null })
-                  }
-                  onEditTariff={(selected) =>
-                    setTariff({ locality: item, tariff: selected })
-                  }
-                  onDeleteTariff={(selected) =>
-                    void run(async () => {
-                      await prepostosApi.removeTariff(
-                        entity.id,
-                        item.id,
-                        selected.id,
-                      );
-                      await refresh();
-                    }, "Tarifa excluída.")
-                  }
-                  onLink={() =>
-                    void run(async () => {
-                      const selected = linkChoices[item.id];
-                      if (!selected)
-                        throw new Error("Selecione um credenciado.");
-                      await prepostosApi.linkCredential(
-                        entity.id,
-                        item.id,
-                        selected,
-                      );
-                      setLinkChoices((current) => ({
-                        ...current,
-                        [item.id]: "",
-                      }));
-                      await refresh();
-                    }, "Credenciado vinculado.")
-                  }
-                  onUnlink={(credentialId) =>
-                    void run(async () => {
-                      await prepostosApi.unlinkCredential(
-                        entity.id,
-                        item.id,
-                        credentialId,
-                      );
-                      await refresh();
-                    }, "Vínculo removido.")
-                  }
-                />
-              ))}
-              {!entity?.localidades.length && (
-                <EmptyState text="Nenhuma localidade cadastrada." />
-              )}
-            </TabsContent>
-            <TabsContent value="credentials" className="space-y-4 pt-4">
-              <SectionHeader
-                title="Cadastro de despachantes credenciados"
-                action="Novo credenciado"
-                onAction={() => setCredential(null)}
-              />
-              <p className="text-sm text-muted-foreground">
-                Após cadastrar, vincule o despachante às localidades na aba
-                anterior.
-              </p>
-              {credentials.map((item) => (
-                <RecordCard
-                  key={item.id}
-                  title={item.nome}
-                  description={[
-                    formatCpf(item.cpf),
-                    item.registro_rfb,
-                    item.categoria,
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                  badges={[item.ativo ? "Ativo" : "Inativo"]}
-                  onEdit={() => setCredential(item)}
-                  onDelete={() =>
-                    void run(async () => {
-                      await prepostosApi.removeCredential(item.id);
-                      await onCredentialsChanged();
-                      await refresh();
-                    }, "Credenciado desativado.")
-                  }
-                />
-              ))}
-              {!credentials.length && (
-                <EmptyState text="Nenhum despachante credenciado cadastrado." />
-              )}
-            </TabsContent>
-          </Tabs>
+                </fieldset>
+              </TabsContent>
+              <TabsContent
+                value="localities"
+                className="min-h-0 overflow-y-auto px-4 pb-5"
+              >
+                <fieldset disabled={busy} className="min-w-0 space-y-4">
+                  <SectionHeader
+                    title={"Localidades (" + locations.length + ")"}
+                    action="Adicionar localidade"
+                    onAction={() => setLocality(null)}
+                  />
+                  {credentials.error && (
+                    <p role="alert" className="text-sm">
+                      Falha ao carregar credenciados.{" "}
+                      <Button variant="outline" onClick={credentials.mutate}>
+                        Tentar novamente
+                      </Button>
+                    </p>
+                  )}
+                  {entity &&
+                    ordered.map((item) => (
+                      <LocalityCard
+                        key={item.id}
+                        locality={item}
+                        credentials={
+                          credentials.isLoading || credentials.error
+                            ? []
+                            : (credentials.data?.items ?? [])
+                        }
+                        linked={entity.credenciados.filter((c) =>
+                          c.localidade_ids.includes(item.id),
+                        )}
+                        onEdit={() => setLocality(item)}
+                        onDelete={() =>
+                          remove(
+                            "a localidade " + item.cidade,
+                            "As tarifas e os vínculos com credenciados deste local também serão removidos.",
+                            () =>
+                              prepostosApi.removeLocality(entity.id, item.id),
+                          )
+                        }
+                        onNewTariff={() =>
+                          setTariff({ locality: item, tariff: null })
+                        }
+                        onEditTariff={(selected) =>
+                          setTariff({ locality: item, tariff: selected })
+                        }
+                        onDeleteTariff={(selected) =>
+                          remove(
+                            "a tarifa " + selected.codigo,
+                            "A tarifa será removida de " + item.cidade + ".",
+                            () =>
+                              prepostosApi.removeTariff(
+                                entity.id,
+                                item.id,
+                                selected.id,
+                              ),
+                          )
+                        }
+                        onLink={(id) =>
+                          void run(async () => {
+                            await prepostosApi.linkCredential(
+                              entity.id,
+                              item.id,
+                              id,
+                            );
+                            await refresh();
+                          }, "Credenciado vinculado.")
+                        }
+                        onUnlink={(c) =>
+                          remove(
+                            c.nome,
+                            "Apenas o vínculo com " +
+                              item.cidade +
+                              " em " +
+                              entity.nome +
+                              " será removido. O cadastro permanecerá ativo.",
+                            () =>
+                              prepostosApi.unlinkCredential(
+                                entity.id,
+                                item.id,
+                                c.id,
+                              ),
+                            true,
+                          )
+                        }
+                      />
+                    ))}
+                  {!locations.length && (
+                    <EmptyState text="Nenhuma localidade cadastrada." />
+                  )}
+                </fieldset>
+              </TabsContent>
+              <TabsContent
+                value="credentials"
+                className="min-h-0 space-y-3 overflow-y-auto px-4 pb-5"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="font-semibold">Vinculados a este preposto</h3>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => setCatalog(true)}
+                  >
+                    <ShieldCheck />
+                    Gerenciar credenciados
+                  </Button>
+                </div>
+                {entity?.credenciados.map((c) => (
+                  <div
+                    key={c.id}
+                    className="space-y-1 rounded-xl bg-muted/55 p-4 text-sm wrap-anywhere"
+                  >
+                    <strong>{c.nome}</strong>
+                    <p className="text-muted-foreground">
+                      {[c.categoria, c.cpf_mascarado, c.registro_rfb]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </p>
+                    <p>
+                      {locations
+                        .filter((l) => c.localidade_ids.includes(l.id))
+                        .map((l) =>
+                          [l.cidade, l.uf, l.descricao_local]
+                            .filter(Boolean)
+                            .join(" / "),
+                        )
+                        .join(" · ")}
+                    </p>
+                  </div>
+                ))}
+                {!entity?.credenciados.length && (
+                  <EmptyState text="Nenhum credenciado vinculado a este preposto." />
+                )}
+                <Button
+                  variant="ghost"
+                  className="text-action"
+                  onClick={() => setSelected("localities")}
+                >
+                  <Link2 />
+                  Vincular por localidade
+                </Button>
+              </TabsContent>
+            </Tabs>
+          )}
         </SheetContent>
       </Sheet>
-
+      {catalog && (
+        <CredentialsSheet
+          onClose={() => setCatalog(false)}
+          onChanged={refresh}
+        />
+      )}
+      {removal && (
+        <ConfirmRemoval request={removal} onClose={() => setRemoval(null)} />
+      )}
       <ContactDialog
         value={contact}
         open={contact !== undefined}
@@ -473,15 +557,6 @@ export function PrepostoEditor({
         }}
         onSubmit={saveTariff}
       />
-      <CredentialDialog
-        value={credential}
-        open={credential !== undefined}
-        busy={busy}
-        onOpenChange={(next) => {
-          if (!next) setCredential(undefined);
-        }}
-        onSubmit={saveCredential}
-      />
     </>
   );
 }
@@ -496,7 +571,7 @@ function GeneralForm({
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
 }) {
   return (
-    <form onSubmit={onSubmit} className="space-y-4 rounded-lg border p-4">
+    <form onSubmit={onSubmit} className="space-y-4 rounded-xl bg-muted/55 p-4">
       <div className="grid gap-4 md:grid-cols-2">
         <Field label="Nome *">
           <Input name="nome" defaultValue={entity?.nome || ""} required />
@@ -646,6 +721,8 @@ function LocalityDialog({
           <Input
             name="valor_importacao"
             inputMode="decimal"
+            pattern="[0-9]+([.,][0-9]+)?"
+            title="Use um valor sem separador de milhar, por exemplo 1250,50."
             defaultValue={value?.valor_importacao ?? ""}
           />
         </Field>
@@ -659,6 +736,8 @@ function LocalityDialog({
           <Input
             name="valor_exportacao"
             inputMode="decimal"
+            pattern="[0-9]+([.,][0-9]+)?"
+            title="Use um valor sem separador de milhar, por exemplo 1250,50."
             defaultValue={value?.valor_exportacao ?? ""}
           />
         </Field>
@@ -698,7 +777,7 @@ function TariffDialog({
       open={open}
       onOpenChange={onOpenChange}
       title={value ? "Editar tarifa" : "Nova tarifa condicional"}
-      description="A tarifa ficará disponível para seleção no formulário do escopo."
+      description="Tarifa desta localidade. Somente tarifas ativas aparecem no formulário de escopo."
       busy={busy}
       onSubmit={onSubmit}
       wide
@@ -719,7 +798,13 @@ function TariffDialog({
         <Field label="Operação *">
           <select
             name="operacao"
-            defaultValue={value?.operacao || "IMPORTACAO"}
+            defaultValue={
+              value?.operacao ||
+              (context?.locality.atende_exportacao &&
+              !context.locality.atende_importacao
+                ? "EXPORTACAO"
+                : "IMPORTACAO")
+            }
             className="h-9 w-full rounded-md border bg-background px-3 text-sm"
           >
             <option value="IMPORTACAO">Importação</option>
@@ -739,6 +824,8 @@ function TariffDialog({
           <Input
             name="valor"
             inputMode="decimal"
+            pattern="[0-9]+([.,][0-9]+)?"
+            title="Use um valor sem separador de milhar, por exemplo 1250,50."
             defaultValue={value?.valor ?? ""}
           />
         </Field>
@@ -771,67 +858,10 @@ function TariffDialog({
   );
 }
 
-function CredentialDialog({
-  value,
-  open,
-  busy,
-  onOpenChange,
-  onSubmit,
-}: {
-  value: PrepostoCredential | null | undefined;
-  open: boolean;
-  busy: boolean;
-  onOpenChange: (open: boolean) => void;
-  onSubmit: (event: FormEvent<HTMLFormElement>) => void;
-}) {
-  return (
-    <FormDialog
-      open={open}
-      onOpenChange={onOpenChange}
-      title={value ? "Editar credenciado" : "Novo credenciado"}
-      description="O CPF completo fica restrito à área administrativa."
-      busy={busy}
-      onSubmit={onSubmit}
-    >
-      <Field label="Nome *">
-        <Input name="nome" defaultValue={value?.nome || ""} required />
-      </Field>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="CPF *">
-          <Input name="cpf" defaultValue={value?.cpf || ""} required />
-        </Field>
-        <Field label="Registro RFB">
-          <Input name="registro_rfb" defaultValue={value?.registro_rfb || ""} />
-        </Field>
-      </div>
-      <Field label="Categoria">
-        <select
-          name="categoria"
-          defaultValue={value?.categoria || "DESPACHANTE"}
-          className="h-9 w-full rounded-md border bg-background px-3 text-sm"
-        >
-          <option value="DESPACHANTE">Despachante</option>
-          <option value="AJUDANTE">Ajudante</option>
-        </select>
-      </Field>
-      <Check
-        name="ativo"
-        label="Credenciado ativo"
-        defaultChecked={value?.ativo ?? true}
-      />
-      <Field label="Observações">
-        <Textarea name="observacoes" defaultValue={value?.observacoes || ""} />
-      </Field>
-    </FormDialog>
-  );
-}
-
 function LocalityCard({
   locality,
   credentials,
   linked,
-  linkChoice,
-  onLinkChoice,
   onEdit,
   onDelete,
   onNewTariff,
@@ -843,197 +873,194 @@ function LocalityCard({
   locality: PrepostoLocality;
   credentials: PrepostoCredential[];
   linked: PrepostoAdmin["credenciados"];
-  linkChoice: string;
-  onLinkChoice: (value: string) => void;
   onEdit: () => void;
   onDelete: () => void;
   onNewTariff: () => void;
   onEditTariff: (tariff: PrepostoTariff) => void;
   onDeleteTariff: (tariff: PrepostoTariff) => void;
-  onLink: () => void;
-  onUnlink: (credentialId: string) => void;
+  onLink: (id: string) => void;
+  onUnlink: (credential: PrepostoAdmin["credenciados"][number]) => void;
 }) {
+  const [choice, setChoice] = useState("");
   const available = credentials.filter(
-    (item) => item.ativo && !linked.some((entry) => entry.id === item.id),
+    (c) => c.ativo && !linked.some((l) => l.id === c.id),
   );
+  const current = available.some((c) => c.id === choice) ? choice : "";
+  const label = [locality.cidade, locality.uf].filter(Boolean).join(" / ");
   return (
-    <Card>
-      <CardHeader className="flex-row items-start justify-between gap-3">
-        <div>
-          <CardTitle className="flex items-center gap-2 text-base">
-            <MapPin className="size-4" /> {locality.cidade}
-            {locality.uf ? ` / ${locality.uf}` : ""}
-          </CardTitle>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {locality.descricao_local || locality.tipo_local || "Sem descrição"}
+    <article className="space-y-4 rounded-xl bg-muted/55 p-4 text-sm wrap-anywhere">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <h4 className="flex items-center gap-2 font-semibold">
+            <MapPin className="size-4 shrink-0 text-action" />
+            {label}
+          </h4>
+          <p className="mt-1 text-muted-foreground">
+            {[locality.tipo_local, locality.descricao_local]
+              .filter(Boolean)
+              .join(" · ")}
           </p>
-          <div className="mt-2 flex gap-1">
-            {locality.atende_importacao && (
-              <Badge variant="outline">Importação</Badge>
-            )}
-            {locality.atende_exportacao && (
-              <Badge variant="outline">Exportação</Badge>
-            )}
-          </div>
         </div>
-        <div>
-          <Button variant="ghost" size="icon" onClick={onEdit}>
+        <div className="flex shrink-0">
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={"Editar localidade " + label}
+            onClick={onEdit}
+          >
             <PencilLine />
           </Button>
           <Button
             variant="ghost"
-            size="icon"
+            size="icon-sm"
             className="text-destructive"
+            aria-label={"Excluir localidade " + label}
             onClick={onDelete}
           >
             <Trash2 />
           </Button>
         </div>
-      </CardHeader>
-      <CardContent className="grid gap-5 lg:grid-cols-2">
-        <section className="space-y-3">
-          <div className="flex items-center justify-between">
-            <h4 className="font-medium">Tarifas</h4>
+      </div>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {locality.atende_importacao && (
+          <p className="rounded-lg bg-card p-3">
+            <span className="block text-xs text-muted-foreground">
+              Importação · valor-base
+            </span>
+            {money(
+              locality.valor_importacao,
+              locality.moeda,
+              locality.valor_importacao_descricao,
+            )}
+          </p>
+        )}
+        {locality.atende_exportacao && (
+          <p className="rounded-lg bg-card p-3">
+            <span className="block text-xs text-muted-foreground">
+              Exportação · valor-base
+            </span>
+            {money(
+              locality.valor_exportacao,
+              locality.moeda,
+              locality.valor_exportacao_descricao,
+            )}
+          </p>
+        )}
+      </div>
+      {locality.observacoes && (
+        <p className="text-muted-foreground">{locality.observacoes}</p>
+      )}
+      <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+        <section className="min-w-0 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h5 className="font-semibold">Tarifas</h5>
             <Button size="sm" variant="outline" onClick={onNewTariff}>
-              <Plus /> Tarifa
+              <Plus />
+              Nova tarifa
             </Button>
           </div>
-          {locality.tarifas.map((item) => (
-            <div key={item.id} className="rounded-md border p-3 text-sm">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <div className="font-medium">
-                    {item.condicao || item.tipo}
-                  </div>
-                  <div className="text-muted-foreground">
-                    {item.operacao} ·{" "}
-                    {money(item.valor, item.moeda, item.valor_descricao)}
-                  </div>
-                </div>
-                <div>
+          {locality.tarifas.map((t) => (
+            <div key={t.id} className="rounded-lg bg-card p-3">
+              <div className="flex items-center justify-between gap-1">
+                <strong className="font-medium">{t.codigo}</strong>
+                <div className="flex shrink-0">
                   <Button
+                    size="icon-sm"
                     variant="ghost"
-                    size="icon"
-                    onClick={() => onEditTariff(item)}
+                    aria-label={"Editar tarifa " + t.codigo}
+                    onClick={() => onEditTariff(t)}
                   >
                     <PencilLine />
                   </Button>
                   <Button
+                    size="icon-sm"
                     variant="ghost"
-                    size="icon"
                     className="text-destructive"
-                    onClick={() => onDeleteTariff(item)}
+                    aria-label={"Excluir tarifa " + t.codigo}
+                    onClick={() => onDeleteTariff(t)}
                   >
                     <Trash2 />
                   </Button>
                 </div>
               </div>
+              <p>{t.condicao || t.tipo}</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {t.operacao === "IMPORTACAO" ? "Importação" : "Exportação"}
+                {t.principal ? " · Principal" : ""}
+                {t.ativo ? "" : " · Inativa"}
+              </p>
+              <p className="font-medium">
+                {money(t.valor, t.moeda, t.valor_descricao)}
+              </p>
             </div>
           ))}
           {!locality.tarifas.length && (
-            <EmptyState text="Sem tarifas adicionais." />
+            <p className="text-muted-foreground">Sem tarifas adicionais.</p>
           )}
         </section>
-        <section className="space-y-3">
-          <h4 className="font-medium">Credenciados nesta localidade</h4>
-          {linked.map((item) => (
+        <section className="min-w-0 space-y-2">
+          <h5 className="flex min-h-8 items-center font-semibold">
+            Credenciados nesta localidade
+          </h5>
+          {linked.map((c) => (
             <div
-              key={item.id}
-              className="flex items-center justify-between rounded-md border p-3 text-sm"
+              key={c.id}
+              className="flex items-center justify-between gap-2 rounded-lg bg-card p-3"
             >
               <div>
-                <div className="font-medium">{item.nome}</div>
-                <div className="text-muted-foreground">
-                  {[item.cpf_mascarado, item.registro_rfb]
+                <p className="font-medium">{c.nome}</p>
+                <p className="text-xs text-muted-foreground">
+                  {[c.cpf_mascarado, c.registro_rfb]
                     .filter(Boolean)
                     .join(" · ")}
-                </div>
+                </p>
               </div>
               <Button
                 variant="ghost"
-                size="icon"
-                className="text-destructive"
-                onClick={() => onUnlink(item.id)}
+                size="icon-sm"
+                aria-label={"Desvincular " + c.nome}
+                onClick={() => onUnlink(c)}
               >
-                <Trash2 />
+                <Unlink />
               </Button>
             </div>
           ))}
-          <div className="flex gap-2">
-            <Select value={linkChoice} onValueChange={onLinkChoice}>
-              <SelectTrigger className="w-full">
-                <SelectValue placeholder="Selecione um credenciado" />
-              </SelectTrigger>
-              <SelectContent>
-                {available.map((item) => (
-                  <SelectItem key={item.id} value={item.id}>
-                    {item.nome}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Button variant="outline" onClick={onLink} disabled={!linkChoice}>
-              <Link2 /> Vincular
-            </Button>
-          </div>
+          <select
+            aria-label={"Credenciado em " + label}
+            className="h-9 w-full truncate rounded-lg border bg-card px-2"
+            value={current}
+            onChange={(e) => setChoice(e.target.value)}
+            disabled={!available.length}
+          >
+            <option value="">
+              {available.length
+                ? "Selecione um credenciado"
+                : "Nenhum disponível"}
+            </option>
+            {available.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.nome}
+                {c.registro_rfb ? " · " + c.registro_rfb : ""}
+              </option>
+            ))}
+          </select>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={!current}
+            onClick={() => {
+              onLink(current);
+              setChoice("");
+            }}
+          >
+            <Link2 />
+            Vincular
+          </Button>
         </section>
-      </CardContent>
-    </Card>
+      </div>
+    </article>
   );
 }
-
-function FormDialog({
-  open,
-  onOpenChange,
-  title,
-  description,
-  busy,
-  onSubmit,
-  wide = false,
-  children,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  title: string;
-  description: string;
-  busy: boolean;
-  onSubmit: (event: FormEvent<HTMLFormElement>) => void;
-  wide?: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        className={
-          wide
-            ? "max-h-[90vh] overflow-y-auto sm:max-w-3xl"
-            : "max-h-[90vh] overflow-y-auto sm:max-w-xl"
-        }
-      >
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>{description}</DialogDescription>
-        </DialogHeader>
-        <form onSubmit={onSubmit} className="space-y-4">
-          {children}
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => onOpenChange(false)}
-            >
-              Cancelar
-            </Button>
-            <Button type="submit" disabled={busy}>
-              {busy ? "Salvando..." : "Salvar"}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
 function RecordCard({
   title,
   description,
@@ -1048,7 +1075,7 @@ function RecordCard({
   onDelete: () => void;
 }) {
   return (
-    <div className="flex items-start justify-between gap-3 rounded-lg border p-4">
+    <div className="flex items-start justify-between gap-2 rounded-xl wrap-anywhere bg-muted/55 p-4">
       <div>
         <div className="flex flex-wrap items-center gap-2 font-medium">
           <UserRound className="size-4" /> {title}
@@ -1060,14 +1087,20 @@ function RecordCard({
         </div>
         <p className="mt-1 text-sm text-muted-foreground">{description}</p>
       </div>
-      <div>
-        <Button variant="ghost" size="icon" onClick={onEdit}>
+      <div className="flex shrink-0">
+        <Button
+          aria-label={"Editar contato " + title}
+          variant="ghost"
+          size="icon"
+          onClick={onEdit}
+        >
           <PencilLine />
         </Button>
         <Button
           variant="ghost"
           size="icon"
           className="text-destructive"
+          aria-label={"Excluir contato " + title}
           onClick={onDelete}
         >
           <Trash2 />
@@ -1087,47 +1120,12 @@ function SectionHeader({
   onAction: () => void;
 }) {
   return (
-    <div className="flex items-center justify-between gap-3">
-      <h3 className="text-lg font-semibold">{title}</h3>
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <h3 className="font-semibold">{title}</h3>
       <Button size="sm" onClick={onAction}>
         <Plus /> {action}
       </Button>
     </div>
-  );
-}
-function Field({
-  label,
-  children,
-}: {
-  label: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="space-y-2">
-      <Label>{label}</Label>
-      {children}
-    </div>
-  );
-}
-function Check({
-  name,
-  label,
-  defaultChecked,
-}: {
-  name: string;
-  label: string;
-  defaultChecked: boolean;
-}) {
-  return (
-    <label className="flex items-center gap-2 text-sm">
-      <input
-        type="checkbox"
-        name={name}
-        defaultChecked={defaultChecked}
-        className="size-4 accent-primary"
-      />{" "}
-      {label}
-    </label>
   );
 }
 function EmptyState({ text }: { text: string }) {
@@ -1137,31 +1135,7 @@ function EmptyState({ text }: { text: string }) {
     </div>
   );
 }
-function text(form: FormData, name: string) {
-  return String(form.get(name) || "").trim();
-}
-function nullableText(form: FormData, name: string) {
-  return text(form, name) || null;
-}
 function decimal(form: FormData, name: string) {
   const value = text(form, name).replace(",", ".");
   return value ? Number(value) : null;
-}
-function formatCpf(value: string) {
-  const digits = value.replace(/\D/g, "");
-  return digits.length === 11
-    ? digits.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, "$1.$2.$3-$4")
-    : value;
-}
-function money(
-  value: number | null,
-  currency: string,
-  description: string | null,
-) {
-  if (description) return description;
-  if (value === null) return "Valor não informado";
-  return new Intl.NumberFormat("pt-BR", {
-    style: "currency",
-    currency: currency || "BRL",
-  }).format(Number(value));
 }

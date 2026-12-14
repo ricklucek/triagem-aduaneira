@@ -1,558 +1,508 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
+import useSWR from "swr";
 import {
   BadgeDollarSign,
-  ChevronDown,
-  ChevronUp,
+  Ellipsis,
   MapPin,
-  PencilLine,
+  Pencil,
   Plus,
   RefreshCw,
   Search,
   ShieldCheck,
   Trash2,
-  Users,
+  UsersRound,
+  UserRound,
+  X,
 } from "lucide-react";
-
-import { PrepostoEditor } from "@/components/settings/preposto-editor";
-import { Badge } from "@/components/ui/badge";
+import { PrepostoEditor, type EditorTab } from "./preposto-editor";
+import { CredentialsSheet } from "./preposto-credentials";
+import { ConfirmRemoval, Status } from "./preposto-catalog";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import { useToast } from "@/components/ui/toast";
+  PageAction,
+  PageActions,
+  ActionDivider,
+} from "@/components/ui/page-actions";
+import { toast } from "@/components/ui/toast";
+import { PageLoading } from "@/components/scope/PageLoading";
+import { normalize } from "@/components/scope/directory/model";
 import { prepostosApi } from "@/lib/api/services/prepostos";
 import type {
   PrepostoAdmin,
-  PrepostoCredential,
-  PrepostoListResponse,
+  PrepostoLocality,
 } from "@/lib/api/types/preposto-api";
+import { useAuthSession } from "@/lib/auth/session-storage";
+import { cn } from "@/lib/utils";
 
-const emptySummary: PrepostoListResponse["summary"] = {
-  prepostos: 0,
-  localidades: 0,
-  tarifas: 0,
-  credenciados: 0,
-};
+type Panel =
+  | {
+      type: "edit";
+      item: PrepostoAdmin | null;
+      tab: EditorTab;
+      localityId?: string;
+    }
+  | { type: "remove"; item: PrepostoAdmin }
+  | { type: "credentials" };
+const defaultFilters = { term: "", uf: "", operation: "", status: "" };
+const selectClass =
+  "h-10 min-w-0 max-w-full truncate rounded-lg border bg-background px-3 text-sm";
+const localityLabel = (loc: PrepostoLocality) =>
+  [loc.cidade, loc.uf].filter(Boolean).join(" / ");
 
-function apiError(error: unknown) {
-  const candidate = error as {
-    response?: {
-      data?: { message?: string; errors?: Record<string, string[]> };
-    };
-    message?: string;
-  };
-  const errors = candidate.response?.data?.errors;
-  return (
-    (errors && Object.values(errors).flat()[0]) ||
-    candidate.response?.data?.message ||
-    candidate.message ||
-    "Não foi possível concluir a operação."
-  );
+function filterCatalog(items: PrepostoAdmin[], filters: typeof defaultFilters) {
+  const { uf, operation, status } = filters;
+  const q = normalize(filters.term.trim());
+  const matches = (...values: (string | null)[]) =>
+    values.some((value) => value && normalize(value).includes(q));
+  return items.flatMap((item) => {
+    if (status && item.ativo !== (status === "active")) return [];
+    const globalMatch =
+      !q ||
+      matches(item.nome, item.razao_social) ||
+      item.contatos.some((c) =>
+        matches(c.nome, c.email, c.telefone, c.whatsapp),
+      );
+    // UF, operação e correspondências locais precisam pertencer ao mesmo atendimento.
+    const locations = item.localidades.filter((l) => {
+      if (uf && l.uf?.toUpperCase() !== uf) return false;
+      if (operation === "IMPORTACAO" && !l.atende_importacao) return false;
+      if (operation === "EXPORTACAO" && !l.atende_exportacao) return false;
+      return (
+        globalMatch ||
+        matches(l.cidade, l.uf, l.descricao_local, l.tipo_local) ||
+        l.tarifas.some(
+          (t) =>
+            (!operation || operation === t.operacao) &&
+            matches(t.codigo, t.tipo, t.condicao, t.valor_descricao),
+        ) ||
+        item.credenciados.some(
+          (c) =>
+            c.localidade_ids.includes(l.id) && matches(c.nome, c.registro_rfb),
+        )
+      );
+    });
+    if (!locations.length && (uf || operation || !globalMatch)) return [];
+    const ids = new Set(locations.map((l) => l.id));
+    const credentials = item.credenciados.filter((c) =>
+      c.localidade_ids.some((id) => ids.has(id)),
+    );
+    const tariffs = locations.flatMap((l) =>
+      l.tarifas.filter((t) => !operation || t.operacao === operation),
+    );
+    return [{ item, locations, credentials, tariffs }];
+  });
 }
 
 export function PrepostosManager() {
-  const toast = useToast();
-  const [items, setItems] = useState<PrepostoAdmin[]>([]);
-  const [credentials, setCredentials] = useState<PrepostoCredential[]>([]);
-  const [summary, setSummary] = useState(emptySummary);
-  const [query, setQuery] = useState("");
-  const [uf, setUf] = useState("");
-  const [operation, setOperation] = useState("TODAS");
-  const [status, setStatus] = useState("TODOS");
-  const [loading, setLoading] = useState(true);
-  const [expanded, setExpanded] = useState<string | null>(null);
-  const [editing, setEditing] = useState<PrepostoAdmin | null | undefined>();
+  const session = useAuthSession();
+  if (!session) return <PageLoading list label="Validando acesso…" />;
+  if (session.user.role !== "admin")
+    return <p className="p-6 text-sm">Acesso restrito ao administrador.</p>;
+  return <Directory key={session.user.id} />;
+}
 
-  const loadCredentials = useCallback(async () => {
-    const response = await prepostosApi.listCredentials();
-    setCredentials(response.items);
-  }, []);
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const response = await prepostosApi.list({
-        q: query.trim() || undefined,
-        uf: uf.trim().toUpperCase() || undefined,
-        operacao: operation === "TODAS" ? undefined : operation,
-        ativo: status === "TODOS" ? undefined : status === "ATIVOS",
-      });
-      setItems(response.items);
-      setSummary(response.summary);
-      await loadCredentials();
-    } catch (error) {
-      toast.error(apiError(error));
-    } finally {
-      setLoading(false);
-    }
-  }, [loadCredentials, operation, query, status, toast, uf]);
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => void load(), 250);
-    return () => window.clearTimeout(timer);
-  }, [load]);
-
-  async function remove(item: PrepostoAdmin) {
-    if (!window.confirm(`Excluir definitivamente o preposto ${item.nome}?`))
-      return;
-    try {
-      await prepostosApi.remove(item.id);
-      toast.success("Preposto excluído.");
-      await load();
-    } catch (error) {
-      toast.error(apiError(error));
-    }
-  }
-
-  return (
-    <div className="w-full space-y-6 p-6 lg:p-10">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold">Prepostos</h1>
-          <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
-            Consulte e mantenha contatos, localidades, tarifas condicionais e
-            despachantes credenciados utilizados nos escopos.
-          </p>
-        </div>
-        <Button onClick={() => setEditing(null)}>
-          <Plus /> Novo preposto
+function Directory() {
+  const [filters, setFilters] = useState(defaultFilters);
+  const [panel, setPanel] = useState<Panel | null>(null);
+  const { data, isLoading, error, mutate } = useSWR("settings:prepostos", () =>
+    prepostosApi.list(),
+  );
+  const close = () => setPanel(null);
+  if (error && !data)
+    return (
+      <div
+        role="alert"
+        className="grid w-full self-start justify-items-center gap-3 p-8 text-sm"
+      >
+        Não foi possível carregar os prepostos.
+        <Button variant="outline" onClick={mutate}>
+          Tentar novamente
         </Button>
       </div>
-
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <SummaryCard icon={Users} label="Prepostos" value={summary.prepostos} />
-        <SummaryCard
-          icon={MapPin}
-          label="Localidades"
-          value={summary.localidades}
-        />
-        <SummaryCard
-          icon={BadgeDollarSign}
-          label="Tarifas"
-          value={summary.tarifas}
-        />
-        <SummaryCard
-          icon={ShieldCheck}
-          label="Credenciados"
-          value={summary.credenciados}
-        />
-      </div>
-
-      <Card>
-        <CardHeader className="gap-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <CardTitle>Catálogo completo</CardTitle>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => void load()}
-              disabled={loading}
+    );
+  if (!data) return <PageLoading list label="Carregando prepostos…" />;
+  const states = [
+    ...new Set(
+      data.items.flatMap((i) =>
+        i.localidades.flatMap((l) => (l.uf ? [l.uf.toUpperCase()] : [])),
+      ),
+    ),
+  ].sort();
+  if (filters.uf && !states.includes(filters.uf)) states.push(filters.uf);
+  const rows = filterCatalog(data.items, filters);
+  const totals = [
+    {
+      label: "Prepostos",
+      icon: UsersRound,
+      value: rows.length,
+      color: "bg-action/10 text-action",
+    },
+    {
+      label: "Localidades",
+      icon: MapPin,
+      value: rows.reduce((n, r) => n + r.locations.length, 0),
+      color: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
+    },
+    {
+      label: "Tarifas",
+      icon: BadgeDollarSign,
+      value: rows.reduce((n, r) => n + r.tariffs.length, 0),
+      color: "bg-amber-500/10 text-amber-700 dark:text-amber-400",
+    },
+    {
+      label: "Credenciados vinculados",
+      icon: ShieldCheck,
+      value: new Set(rows.flatMap((r) => r.credentials.map((c) => c.id))).size,
+      color: "bg-muted text-muted-foreground",
+    },
+  ];
+  function filter(key: keyof typeof filters, value: string) {
+    setFilters((prev) => ({ ...prev, [key]: value }));
+  }
+  return (
+    <main className="@container min-h-full w-full min-w-0 bg-muted/30">
+      <div className="mx-auto grid max-w-[1800px] min-w-0 grid-cols-1 gap-5 p-3 @lg:p-6 @5xl:p-8">
+        <header className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="font-heading text-2xl font-bold tracking-tight @lg:text-3xl">
+            Prepostos
+          </h1>
+          <PageActions label="Ações do catálogo" className="flex-wrap">
+            <PageAction
+              disabled={isLoading}
+              onClick={() => setPanel({ type: "credentials" })}
             >
-              <RefreshCw className={loading ? "animate-spin" : ""} /> Atualizar
-            </Button>
-          </div>
-          <div className="grid gap-3 lg:grid-cols-[minmax(260px,1fr)_120px_190px_150px]">
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <ShieldCheck />
+              Credenciados
+            </PageAction>
+            <ActionDivider />
+            <PageAction
+              primary
+              disabled={isLoading}
+              onClick={() =>
+                setPanel({ type: "edit", item: null, tab: "general" })
+              }
+            >
+              <Plus />
+              Novo preposto
+            </PageAction>
+          </PageActions>
+        </header>
+        <section
+          aria-label="Totais da seleção"
+          className="grid grid-cols-2 gap-3 @4xl:grid-cols-4"
+        >
+          {totals.map(({ label, icon: Icon, color, value }) => (
+            <div
+              key={label}
+              className="flex min-h-28 flex-col justify-between gap-3 rounded-2xl border bg-card p-3 shadow-xs @lg:p-4"
+            >
+              <span className="flex items-center gap-2 text-sm font-medium wrap-anywhere text-muted-foreground">
+                <span className={cn("rounded-lg p-1.5", color)}>
+                  <Icon size={18} />
+                </span>
+                {label}
+              </span>
+              <strong className="font-heading text-3xl leading-none font-semibold tabular-nums">
+                {value}
+              </strong>
+            </div>
+          ))}
+        </section>
+        <section
+          className="min-w-0 rounded-2xl border bg-card shadow-xs"
+          aria-label="Catálogo de prepostos"
+        >
+          <div className="flex flex-wrap items-center gap-2 p-4 @lg:px-5">
+            <div className="relative min-w-0 basis-full @4xl:min-w-48 @4xl:flex-1">
+              <Search className="absolute top-3 left-3 size-4 text-muted-foreground" />
               <Input
-                className="pl-9"
-                placeholder="Nome, cidade, contato, tarifa ou credenciado"
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
+                type="search"
+                className="h-10 bg-background pl-9"
+                aria-label="Buscar prepostos"
+                placeholder="Nome, cidade, contato ou tarifa"
+                title="Nome, cidade, contato, tarifa ou credenciado"
+                aria-description="Busque por nome, cidade, contato, tarifa ou credenciado."
+                value={filters.term}
+                onChange={(e) => filter("term", e.target.value)}
               />
             </div>
-            <Input
+            <select
+              className={selectClass}
               aria-label="Filtrar por UF"
-              maxLength={2}
-              placeholder="UF"
-              value={uf}
-              onChange={(event) => setUf(event.target.value)}
-            />
-            <Select value={operation} onValueChange={setOperation}>
-              <SelectTrigger className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="TODAS">Todas as operações</SelectItem>
-                <SelectItem value="IMPORTACAO">Importação</SelectItem>
-                <SelectItem value="EXPORTACAO">Exportação</SelectItem>
-              </SelectContent>
-            </Select>
-            <Select value={status} onValueChange={setStatus}>
-              <SelectTrigger className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="ATIVOS">Ativos</SelectItem>
-                <SelectItem value="INATIVOS">Inativos</SelectItem>
-                <SelectItem value="TODOS">Todos</SelectItem>
-              </SelectContent>
-            </Select>
+              value={filters.uf}
+              onChange={(e) => filter("uf", e.target.value)}
+            >
+              <option value="">Todas as UFs</option>
+              {states.map((state) => (
+                <option key={state}>{state}</option>
+              ))}
+            </select>
+            <select
+              className={selectClass}
+              aria-label="Filtrar por operação"
+              value={filters.operation}
+              onChange={(e) => filter("operation", e.target.value)}
+            >
+              <option value="">Todas as operações</option>
+              <option value="IMPORTACAO">Importação</option>
+              <option value="EXPORTACAO">Exportação</option>
+            </select>
+            <select
+              className={selectClass}
+              aria-label="Filtrar por status"
+              value={filters.status}
+              onChange={(e) => filter("status", e.target.value)}
+            >
+              <option value="">Todos os status</option>
+              <option value="active">Ativos</option>
+              <option value="inactive">Inativos</option>
+            </select>
+            {Object.values(filters).some(Boolean) && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setFilters(defaultFilters)}
+              >
+                <X />
+                Limpar filtros
+              </Button>
+            )}
+            <Button
+              aria-label="Atualizar catálogo"
+              className="ml-auto"
+              variant="ghost"
+              size="icon"
+              onClick={mutate}
+              disabled={isLoading}
+            >
+              <RefreshCw className={isLoading ? "animate-spin" : ""} />
+            </Button>
           </div>
-        </CardHeader>
-        <CardContent>
-          <div className="overflow-x-auto rounded-lg border">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="w-12" />
-                  <TableHead>Preposto</TableHead>
-                  <TableHead>Contato principal</TableHead>
-                  <TableHead>Localidades</TableHead>
-                  <TableHead>Operações</TableHead>
-                  <TableHead>Tarifas</TableHead>
-                  <TableHead>Credenciados</TableHead>
-                  <TableHead className="w-28 text-right">Ações</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {items.map((item) => {
-                  const open = expanded === item.id;
+          {error && (
+            <p role="alert" className="px-5 pb-3 text-sm text-destructive">
+              Falha ao atualizar os dados. Atualize o catálogo antes de
+              continuar.
+            </p>
+          )}
+          {!rows.length ? (
+            <p
+              className="border-t px-4 py-10 text-center text-sm text-muted-foreground"
+              role="status"
+            >
+              {data.items.length
+                ? "Nenhum preposto encontrado com estes filtros."
+                : "Nenhum preposto cadastrado."}
+            </p>
+          ) : (
+            <table className="block w-full text-left text-sm @5xl:table @5xl:table-fixed">
+              <thead className="hidden border-y bg-muted/40 text-xs text-muted-foreground @5xl:table-header-group">
+                <tr className="[&>th]:py-3 [&>th]:pr-3">
+                  <th className="w-[23%] pl-5">Preposto</th>
+                  <th className="w-[21%]">Contato principal</th>
+                  <th>Atendimento</th>
+                  <th className="w-20">Tarifas</th>
+                  <th className="w-28">Credenciados</th>
+                  <th className="w-24">Status</th>
+                  <th aria-label="Ações" className="w-12" />
+                </tr>
+              </thead>
+              <tbody className="block divide-y @5xl:table-row-group">
+                {rows.map(({ item, locations, credentials, tariffs }) => {
                   const primary =
-                    item.contatos.find((contact) => contact.principal) ??
-                    item.contatos[0];
-                  const tariffs = item.localidades.reduce(
-                    (total, locality) => total + locality.tarifas.length,
-                    0,
-                  );
-                  const imports = item.localidades.some(
-                    (locality) => locality.atende_importacao,
-                  );
-                  const exports = item.localidades.some(
-                    (locality) => locality.atende_exportacao,
-                  );
+                    item.contatos.find((c) => c.principal) ?? item.contatos[0];
+                  const disabled = isLoading || !!error;
+                  const edit = (tab: EditorTab) =>
+                    setPanel({
+                      type: "edit",
+                      item,
+                      tab,
+                      localityId: locations[0]?.id,
+                    });
+                  const operations = [
+                    filters.operation !== "EXPORTACAO" &&
+                      locations.some((l) => l.atende_importacao) &&
+                      "Importação",
+                    filters.operation !== "IMPORTACAO" &&
+                      locations.some((l) => l.atende_exportacao) &&
+                      "Exportação",
+                  ].filter(Boolean);
                   return (
-                    <FragmentRows
+                    <tr
                       key={item.id}
-                      item={item}
-                      open={open}
-                      primary={primary}
-                      tariffs={tariffs}
-                      imports={imports}
-                      exports={exports}
-                      onToggle={() => setExpanded(open ? null : item.id)}
-                      onEdit={() => setEditing(item)}
-                      onRemove={() => void remove(item)}
-                    />
-                  );
-                })}
-                {!loading && items.length === 0 ? (
-                  <TableRow>
-                    <TableCell
-                      colSpan={8}
-                      className="h-28 text-center text-muted-foreground"
+                      className="relative grid grid-cols-2 items-center gap-3 p-4 @2xl:grid-cols-4 wrap-anywhere hover:bg-muted/25 max-@5xl:first:border-t @5xl:table-row @5xl:[&>td]:py-4 @5xl:[&>td]:pr-3"
                     >
-                      Nenhum registro encontrado.
-                    </TableCell>
-                  </TableRow>
-                ) : null}
-                {loading ? (
-                  <TableRow>
-                    <TableCell
-                      colSpan={8}
-                      className="h-28 text-center text-muted-foreground"
-                    >
-                      Carregando catálogo...
-                    </TableCell>
-                  </TableRow>
-                ) : null}
-              </TableBody>
-            </Table>
-          </div>
-        </CardContent>
-      </Card>
-
-      <PrepostoEditor
-        open={editing !== undefined}
-        initial={editing ?? null}
-        credentials={credentials}
-        onOpenChange={(open) => {
-          if (!open) setEditing(undefined);
-        }}
-        onChanged={load}
-        onCredentialsChanged={loadCredentials}
-      />
-    </div>
-  );
-}
-
-function FragmentRows({
-  item,
-  open,
-  primary,
-  tariffs,
-  imports,
-  exports,
-  onToggle,
-  onEdit,
-  onRemove,
-}: {
-  item: PrepostoAdmin;
-  open: boolean;
-  primary: PrepostoAdmin["contatos"][number] | undefined;
-  tariffs: number;
-  imports: boolean;
-  exports: boolean;
-  onToggle: () => void;
-  onEdit: () => void;
-  onRemove: () => void;
-}) {
-  return (
-    <>
-      <TableRow>
-        <TableCell>
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={onToggle}
-            aria-label="Exibir detalhes"
-          >
-            {open ? <ChevronUp /> : <ChevronDown />}
-          </Button>
-        </TableCell>
-        <TableCell className="max-w-72 whitespace-normal">
-          <div className="break-words font-medium">{item.nome}</div>
-          <div className="break-words text-xs text-muted-foreground">
-            {item.razao_social || "Razão social não informada"}
-          </div>
-          <Badge
-            className="mt-1"
-            variant={item.ativo ? "secondary" : "outline"}
-          >
-            {item.ativo ? "Ativo" : "Inativo"}
-          </Badge>
-        </TableCell>
-        <TableCell className="max-w-72 whitespace-normal">
-          <div className="break-words">{primary?.nome || "—"}</div>
-          <div className="break-all text-xs text-muted-foreground">
-            {primary?.email || primary?.telefone || "Sem contato"}
-          </div>
-        </TableCell>
-        <TableCell>{item.localidades.length}</TableCell>
-        <TableCell>
-          <div className="flex flex-wrap gap-1">
-            {imports && <Badge variant="outline">Importação</Badge>}
-            {exports && <Badge variant="outline">Exportação</Badge>}
-          </div>
-        </TableCell>
-        <TableCell>{tariffs}</TableCell>
-        <TableCell>{item.credenciados.length}</TableCell>
-        <TableCell className="text-right">
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={onEdit}
-            aria-label="Editar"
-          >
-            <PencilLine />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={onRemove}
-            aria-label="Excluir"
-            className="text-destructive"
-          >
-            <Trash2 />
-          </Button>
-        </TableCell>
-      </TableRow>
-      {open ? (
-        <TableRow>
-          <TableCell colSpan={8} className="bg-muted/25 p-5 whitespace-normal">
-            <div className="grid min-w-0 items-start gap-5 lg:grid-cols-2 2xl:grid-cols-3">
-              <DetailSection title="Contatos">
-                {item.contatos.length ? (
-                  item.contatos.map((contact) => (
-                    <div
-                      key={contact.id}
-                      className="min-w-0 overflow-hidden rounded-md border p-3 text-sm"
-                    >
-                      <div className="flex flex-wrap items-center gap-2 break-words font-medium">
-                        {contact.nome}{" "}
-                        {contact.principal && (
-                          <Badge variant="secondary">Principal</Badge>
-                        )}
-                      </div>
-                      <div className="mt-1 break-words leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">
-                        {[contact.email, contact.telefone, contact.whatsapp]
-                          .filter(Boolean)
-                          .join(" · ") || "Sem canais informados"}
-                      </div>
-                    </div>
-                  ))
-                ) : (
-                  <EmptyText />
-                )}
-              </DetailSection>
-              <DetailSection title="Localidades e tarifas">
-                {item.localidades.length ? (
-                  item.localidades.map((locality) => (
-                    <div
-                      key={locality.id}
-                      className="min-w-0 overflow-hidden rounded-md border p-3 text-sm"
-                    >
-                      <div className="break-words font-medium">
-                        {locality.cidade}
-                        {locality.uf ? ` / ${locality.uf}` : ""}
-                      </div>
-                      <div className="mt-1 break-words leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">
-                        {locality.descricao_local ||
-                          locality.tipo_local ||
-                          "Local sem descrição"}
-                      </div>
-                      <div className="mt-3 divide-y divide-border/70">
-                        {locality.tarifas.map((tariff) => (
-                          <div
-                            key={tariff.id}
-                            className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-start gap-2 py-2 first:pt-0 last:pb-0"
+                      <td className="col-span-2 pr-9 @2xl:pr-1 @5xl:pl-5">
+                        <button
+                          className="flex items-center gap-3 text-left hover:text-action"
+                          aria-label={"Abrir " + item.nome}
+                          disabled={disabled}
+                          onClick={() => edit("general")}
+                        >
+                          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-action/10 text-action">
+                            <UserRound size={18} />
+                          </span>
+                          <span className="min-w-0">
+                            <strong className="font-semibold">
+                              {item.nome}
+                            </strong>
+                            {item.razao_social &&
+                              item.razao_social !== item.nome && (
+                                <span className="block text-xs text-muted-foreground">
+                                  {item.razao_social}
+                                </span>
+                              )}
+                          </span>
+                        </button>
+                      </td>
+                      <td className="col-span-2 @2xl:col-span-1">
+                        <button
+                          className="text-left hover:text-action"
+                          aria-label={"Contatos de " + item.nome}
+                          disabled={disabled}
+                          onClick={() => edit("contacts")}
+                        >
+                          {primary?.nome || "Sem contato"}
+                          <span className="block text-xs text-muted-foreground">
+                            {primary?.email ||
+                              primary?.telefone ||
+                              primary?.whatsapp}
+                          </span>
+                        </button>
+                      </td>
+                      <td className="col-span-2 @2xl:col-span-1 @2xl:pr-8">
+                        <button
+                          className="text-left hover:text-action"
+                          aria-label={"Atendimento de " + item.nome}
+                          disabled={disabled}
+                          onClick={() => edit("localities")}
+                        >
+                          {locations[0]
+                            ? localityLabel(locations[0])
+                            : "Sem localidade"}
+                          {locations.length > 1 && (
+                            <span className="ml-1 text-xs font-medium text-action">
+                              +{locations.length - 1}
+                            </span>
+                          )}
+                          <span className="block text-xs text-muted-foreground">
+                            {operations.join(" · ")}
+                          </span>
+                        </button>
+                      </td>
+                      <td>
+                        <button
+                          className="rounded-lg bg-muted/60 px-2 py-1 text-xs font-medium hover:text-action"
+                          disabled={disabled}
+                          aria-label={"Tarifas de " + item.nome}
+                          onClick={() => edit("localities")}
+                        >
+                          {tariffs.length}
+                          <span className="@5xl:hidden">
+                            {tariffs.length === 1 ? " tarifa" : " tarifas"}
+                          </span>
+                        </button>
+                      </td>
+                      <td>
+                        <button
+                          className="rounded-lg bg-muted/60 px-2 py-1 text-xs font-medium hover:text-action"
+                          disabled={disabled}
+                          aria-label={"Credenciados de " + item.nome}
+                          onClick={() => edit("credentials")}
+                        >
+                          {credentials.length}
+                          <span className="@5xl:hidden">
+                            {credentials.length === 1
+                              ? " credenciado"
+                              : " credenciados"}
+                          </span>
+                        </button>
+                      </td>
+                      <td>
+                        <Status active={item.ativo} />
+                      </td>
+                      <td className="absolute top-4 right-3 @5xl:static">
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
+                              disabled={disabled}
+                              aria-label={"Ações de " + item.nome}
+                            >
+                              <Ellipsis />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent
+                            align="end"
+                            className="w-48 rounded-xl p-1.5"
                           >
-                            <Badge
-                              className="mt-0.5 shrink-0"
-                              variant={
-                                tariff.principal ? "secondary" : "outline"
+                            <DropdownMenuItem onSelect={() => edit("general")}>
+                              <Pencil />
+                              Editar preposto
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              onSelect={() => edit("localities")}
+                            >
+                              <MapPin />
+                              Localidades e tarifas
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              variant="destructive"
+                              onSelect={() =>
+                                setPanel({ type: "remove", item })
                               }
                             >
-                              {tariff.operacao}
-                            </Badge>
-                            <div className="min-w-0 break-words leading-snug [overflow-wrap:anywhere]">
-                              <span className="block">
-                                {tariff.condicao || tariff.tipo}
-                              </span>
-                              <span className="mt-0.5 block text-muted-foreground">
-                                {formatMoney(
-                                  tariff.valor,
-                                  tariff.moeda,
-                                  tariff.valor_descricao,
-                                )}
-                              </span>
-                            </div>
-                          </div>
-                        ))}
-                        {!locality.tarifas.length && (
-                          <span className="text-muted-foreground">
-                            Sem tarifas adicionais
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  ))
-                ) : (
-                  <EmptyText />
-                )}
-              </DetailSection>
-              <DetailSection title="Despachantes credenciados">
-                {item.credenciados.length ? (
-                  item.credenciados.map((credential) => (
-                    <div
-                      key={credential.id}
-                      className="min-w-0 overflow-hidden rounded-md border p-3 text-sm"
-                    >
-                      <div className="break-words font-medium">
-                        {credential.nome}
-                      </div>
-                      <div className="mt-1 break-words leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">
-                        {[
-                          credential.cpf_mascarado,
-                          credential.registro_rfb,
-                          credential.categoria,
-                        ]
-                          .filter(Boolean)
-                          .join(" · ")}
-                      </div>
-                      <div className="mt-1 text-xs text-muted-foreground">
-                        Vinculado a {credential.localidade_ids.length}{" "}
-                        localidade(s)
-                      </div>
-                    </div>
-                  ))
-                ) : (
-                  <EmptyText />
-                )}
-              </DetailSection>
-            </div>
-            {item.observacoes ? (
-              <p className="mt-4 break-words rounded-md border bg-background p-3 text-sm leading-relaxed [overflow-wrap:anywhere]">
-                <strong>Observações:</strong> {item.observacoes}
-              </p>
-            ) : null}
-          </TableCell>
-        </TableRow>
-      ) : null}
-    </>
+                              <Trash2 />
+                              Excluir preposto
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
+        </section>
+      </div>
+      {panel?.type === "edit" && (
+        <PrepostoEditor
+          initial={panel.item}
+          tab={panel.tab}
+          localityId={panel.localityId}
+          onClose={close}
+          onChanged={mutate}
+        />
+      )}
+      {panel?.type === "credentials" && (
+        <CredentialsSheet onClose={close} onChanged={mutate} />
+      )}
+      {panel?.type === "remove" && (
+        <ConfirmRemoval
+          onClose={close}
+          request={{
+            action: "Excluir",
+            name: panel.item.nome,
+            description:
+              "Os contatos, as localidades, as tarifas e os vínculos deste preposto com os escopos serão excluídos definitivamente. Para manter o histórico, inative o preposto em Dados gerais.",
+            submit: async () => {
+              await prepostosApi.remove(panel.item.id);
+              toast.success("Preposto excluído.");
+              await mutate();
+            },
+          }}
+        />
+      )}
+    </main>
   );
-}
-
-function SummaryCard({
-  icon: Icon,
-  label,
-  value,
-}: {
-  icon: typeof Users;
-  label: string;
-  value: number;
-}) {
-  return (
-    <Card>
-      <CardContent className="flex items-center gap-3 p-4">
-        <div className="rounded-lg bg-primary/10 p-2 text-primary">
-          <Icon />
-        </div>
-        <div>
-          <div className="text-2xl font-semibold">{value}</div>
-          <div className="text-sm text-muted-foreground">{label}</div>
-        </div>
-      </CardContent>
-    </Card>
-  );
-}
-
-function DetailSection({
-  title,
-  children,
-}: {
-  title: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <section className="min-w-0 space-y-3">
-      <h3 className="break-words font-semibold">{title}</h3>
-      {children}
-    </section>
-  );
-}
-
-function EmptyText() {
-  return (
-    <p className="text-sm text-muted-foreground">Nenhum registro informado.</p>
-  );
-}
-
-function formatMoney(
-  value: number | null,
-  currency: string,
-  description: string | null,
-) {
-  if (description) return description;
-  if (value === null) return "Valor não informado";
-  return new Intl.NumberFormat("pt-BR", {
-    style: "currency",
-    currency: currency || "BRL",
-  }).format(Number(value));
 }
