@@ -9,6 +9,12 @@ O acesso pelo login abre /documentacao em outra aba. A página inicial e os arti
 3. A busca e os índices são gerados a partir do conteúdo. Para mudanças de fluxo, atualize o manual no mesmo PR do produto. Preserve links já compartilhados.
 4. Rode npm run test:attachments e npm run build. Confira /login e os links diretos do manual no celular e no computador, sem sessão.
 
+## Como revisar os diagramas
+
+- Modelo de dados (/documentacao/dados#relacoes): confira as entidades, nulabilidade das chaves, unicidade e comportamento após exclusão nos modelos e nas migrações. Atualize os campos, as cardinalidades e a descrição de cada relação em _components/TechnicalDiagrams.tsx, além da explicação em _content/reference.ts.
+- Sequências (/documentacao/sequencias): compare o formulário de criação, ScopeWizard, o cliente HTTP e os métodos de criação, edição e publicação da API. Confira o que é validado, onde a transação termina e o que permanece salvo em caso de erro. Edite as mensagens e o texto em _content/sequences.ts. As mesmas mensagens geram setas, descrição em texto e termos de busca.
+- Use rótulos curtos. Confira os desenhos nos dois temas e em largura reduzida, inclusive a leitura por teclado. Preserve as âncoras de criação, edição e publicação ao atualizar os passos.
+
 ## Limite editorial
 
 Trate todo o texto como público. Use somente cenários fictícios. Restrinja a referência técnica a conceitos, responsabilidades e comportamento observável. Não publique dados operacionais, imagens com cadastros reais, instruções de implantação, identificadores de infraestrutura ou segredos.

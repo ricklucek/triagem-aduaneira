@@ -76,7 +76,7 @@ aside.guide-side .guide-brand button { display: none; }
 .guide-toc b { display: block; font-size: 14px; font-weight: 600; margin: 0 0 12px 14px; }
 .guide-toc a { display: block; padding: 6px 0 6px 14px; border-left: 2px solid var(--border); color: var(--muted-foreground); }
 .guide-toc a:hover, .guide-toc a[aria-current] { color: var(--primary); border-color: currentColor; }
-.guide-body { font-size: 16px; line-height: 1.72; color: var(--ink); overflow-wrap: anywhere; }
+.guide-body { min-width: 0; font-size: 16px; line-height: 1.72; color: var(--ink); overflow-wrap: anywhere; }
 .guide-body, .guide-body h2 { scroll-margin-top: 90px; }
 .guide-body:focus { outline: none; }
 .guide-body :is(h1, h2) { font-family: "Montserrat Variable", system-ui, sans-serif; color: var(--foreground); line-height: 1.25; text-wrap: balance; }
@@ -101,6 +101,16 @@ aside.guide-side .guide-brand button { display: none; }
 .guide-next a[rel="next"] { margin-left: auto; text-align: right; }
 .guide-next a[rel="next"] small { justify-content: flex-end; }
 
+.guide-drawing { margin: 22px 0; border: 1px solid var(--border); border-radius: 12px; }
+.guide-canvas { overflow-x: auto; background: var(--background); border-radius: 12px 12px 0 0; }
+.guide-canvas:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+.casco-guide .guide-canvas svg {
+  display: block; width: 100%; min-width: 660px; height: auto;
+  font-size: 15px; fill: var(--ink); stroke-width: 1;
+}
+.guide-drawing figcaption { border-top: 1px solid var(--border); padding: 10px 16px; font-size: 14px; }
+.guide-drawing summary { cursor: pointer; font-weight: 600; }
+.guide-drawing summary::marker { color: var(--primary); }
 .guide-flow { margin: 22px 0 0; padding: 24px; border-radius: 12px; background: var(--background); text-align: center; font-size: 15px; }
 .guide-flow :is(figcaption, strong, b) { display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 600; }
 .guide-flow > svg { margin: 9px auto; color: var(--muted-foreground); }
@@ -158,6 +168,8 @@ html:has(.casco-guide dialog[open]) { overflow: hidden; }
 @media print {
   .casco-guide, .guide-layout { display: block; background: white; color: black; padding: 0; }
   .guide-side, .guide-bar, .guide-next, .guide-toc, .guide-skip { display: none; }
-  .guide-flow, .guide-tip, .guide-body li { break-inside: avoid; }
+  .casco-guide .guide-canvas svg { min-width: 0; }
+  .guide-drawing details:not([open]) { display: none; }
+  .guide-drawing, .guide-flow, .guide-tip, .guide-body li { break-inside: avoid; }
   .guide-body h2 { break-after: avoid; }
 }

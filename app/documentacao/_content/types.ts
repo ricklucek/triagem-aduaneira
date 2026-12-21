@@ -1,3 +1,6 @@
+export type Participant = "Pessoa" | "Interface" | "API" | "PostgreSQL";
+export type Exchange = [from: Participant, to: Participant, message: string];
+
 export type Section = {
   id: string;
   title: string;
@@ -6,6 +9,7 @@ export type Section = {
   bullets?: string[];
   note?: string;
   diagram?: "client" | "architecture" | "data";
+  sequence?: Exchange[];
   links?: { target: string; label: string }[];
 };
 

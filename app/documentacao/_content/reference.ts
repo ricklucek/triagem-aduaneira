@@ -1,3 +1,4 @@
+import { sequences } from "./sequences";
 import type { Topic } from "./types";
 
 export const reference: Topic[] = [
@@ -78,6 +79,7 @@ export const reference: Topic[] = [
         ],
         note: "Se o salvamento foi confirmado e a publicação falhou, a edição pode estar salva sem uma nova versão. Se a resposta se perdeu, consulte o número da versão e o Histórico antes de repetir.",
         links: [
+          { target: "sequencias#publicacao", label: "Ver o diagrama de sequência da publicação" },
           { target: "dados#versoes", label: "Comparar conteúdo em edição, versão e histórico" }
         ]
       },
@@ -146,14 +148,17 @@ export const reference: Topic[] = [
     sections: [
       {
         id: "relacoes",
-        title: "Cadastros e vínculos",
+        title: "DER · Diagrama entidade-relacionamento",
         diagram: "data",
-        text: "O cliente identifica a empresa. Um escopo vinculado reúne as instruções de importação e exportação. É possível começar um rascunho antes de completar a identificação da empresa.",
+        text: "O diagrama mostra as relações principais do escopo. Leia o número junto de cada entidade: **1** significa exatamente um, **0..1** significa nenhum ou um e **0..N**, nenhum ou vários. **PK** identifica o registro e **FK** faz referência a outro registro.",
         bullets: [
+          "**Cliente e escopo:** um cliente pode não ter escopo e um rascunho pode começar sem cliente. Quando existe, o vínculo é exclusivo nos dois sentidos.",
+          "**Versões e anexos:** cada versão pertence a um escopo. O arquivo se vincula ao escopo, não a uma versão. Se o escopo for excluído, o registro do anexo pode ficar sem vínculo até a remoção do arquivo.",
           "**Equipe:** o autor, o responsável comercial e os analistas podem ser pessoas diferentes. Os vínculos registram a função e permitem localizar a carteira de cada pessoa.",
           "**Serviços:** o catálogo identifica tipos de serviço. Os registros vinculados ao escopo indicam quais estão habilitados e guardam condições específicas.",
-          "**Prepostos:** os atendimentos se relacionam a localidades, tarifas e credenciados. Os documentos anexados têm vínculo próprio com o escopo."
-        ]
+          "**Prepostos:** os atendimentos se relacionam a localidades, tarifas e credenciados. O desenho omite esses detalhes e os campos de auditoria para destacar os vínculos do formulário."
+        ],
+        links: [{ target: "sequencias", label: "Acompanhar as gravações nos diagramas de sequência" }]
       },
       {
         id: "json",
@@ -200,6 +205,7 @@ export const reference: Topic[] = [
       }
     ]
   },
+  sequences,
   {
     slug: "integracoes",
     title: "Integrações e arquivos",

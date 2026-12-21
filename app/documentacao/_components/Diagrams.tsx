@@ -1,22 +1,11 @@
 import Link from "next/link";
-import { ArrowDown, ArrowUpRight, Database, FileText, FolderOpen, History, Monitor, Server, Users } from "lucide-react";
+import { ArrowDown, ArrowUpRight, Database, FolderOpen, Monitor, Server, Users } from "lucide-react";
+import { EntityDiagram } from "./TechnicalDiagrams";
 import type { Section } from "../_content/types";
 import { manualUrl } from "../_content";
 
 export function Diagram({ type }: { type: NonNullable<Section["diagram"]> }) {
-  if (type === "data") {
-    return (
-      <figure className="guide-flow">
-        <figcaption><Users /> Cliente</figcaption>
-        <ArrowDown aria-hidden />
-        <strong><FileText /> Nenhum ou um escopo</strong>
-        <div className="guide-branches">
-          <div><Users /><b>Atribuições e serviços</b><span>Vínculos do atendimento</span></div>
-          <div><History /><b>Versões</b><span>Uma cópia por versão</span></div>
-        </div>
-      </figure>
-    );
-  }
+  if (type === "data") return <EntityDiagram />;
   if (type === "client") {
     return (
       <figure className="guide-flow">
