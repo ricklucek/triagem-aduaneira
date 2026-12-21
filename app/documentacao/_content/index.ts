@@ -33,9 +33,10 @@ function entries(topic: Topic) {
     topic: topic.title,
     title: section.title,
     target: topic.slug + "#" + section.id,
-    heading: normalize(section.title),
+    heading: normalize(section.sequence ? "Sequência " + section.title : section.title),
     body: normalize([
       topic.title, topic.intro, section.title, section.text, section.note,
+      ...(section.sequence?.flat() ?? []),
       ...(section.steps ?? []), ...(section.bullets ?? []),
       ...(section.links?.map((link) => link.label) ?? []),
     ].join(" ")),

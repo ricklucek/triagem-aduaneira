@@ -51,6 +51,20 @@ describe("Documentação pública", () => {
     expect(screen.queryByRole("searchbox")).toBeNull();
   });
 
+  it("localiza os diagramas e explica as duas gravações da publicação em ordem de leitura", () => {
+    expect(searchGuide("DER")[0].target).toBe("dados#relacoes");
+    const publication = searchGuide("sequencia publicacao")[0];
+    expect(manualUrl(publication.target)).toBe("/documentacao/sequencias#publicacao");
+    render(<Guide topic={topics.find((topic) => topic.slug === publication.slug)!} />);
+    const article = within(screen.getByRole("article"));
+    expect(article.getAllByRole("img", { name: /Sequência:/ })).toHaveLength(3);
+    const section = within(article.getByRole("region", { name: "Publicação de um escopo" }));
+    const transcript = section.getByText("Ver descrição em texto").closest("details")!;
+    fireEvent.click(within(transcript).getByText("Ver descrição em texto"));
+    expect(transcript.open).toBe(true);
+    expect(transcript.textContent).toMatch(/PUT .*Confirma a edição.*POST .*publish.*Confirma a versão/);
+  });
+
   it("mantém únicos os endereços e resolve todos os links, inclusive os fluxos e o índice", () => {
     const urls = new Set<string>();
     for (const topic of topics) {

@@ -54,7 +54,8 @@ export const scopes: Topic[] = [
           "Em **Sobre a Empresa**, informe o CNPJ e aguarde a consulta. Confira a razão social, o nome resumido, as inscrições e os endereços. Selecione o responsável comercial.",
           "Use **Próximo** para validar a etapa, salvar e avançar. Em **Contatos**, confira quem deve ser acionado e preencha os canais de contato."
         ],
-        note: "Se aparecer **Cliente já possui escopo**, confira o número. Para corrigir um erro de digitação, escolha **Permanecer neste formulário**. Se o CNPJ estiver certo, use **Abrir escopo existente**."
+        note: "Se aparecer **Cliente já possui escopo**, confira o número. Para corrigir um erro de digitação, escolha **Permanecer neste formulário**. Se o CNPJ estiver certo, use **Abrir escopo existente**.",
+        links: [{ target: "sequencias#criacao", label: "Quando o rascunho é criado" }]
       },
       {
         id: "operacao",
@@ -84,7 +85,8 @@ export const scopes: Topic[] = [
           "Escolha **Salvar rascunho** para manter o trabalho sem publicar ou **Publicar** na última etapa para disponibilizar a versão. Ambas as ações verificam as pendências do formulário.",
           "Se aparecer uma lista de pendências, clique em uma delas, corrija o campo indicado e repita a ação. Aguarde a confirmação de sucesso."
         ],
-        note: "Usar o menu de etapas apenas muda a seção. Antes de sair, confira se o rodapé indica **Salvo**."
+        note: "Usar o menu de etapas apenas muda a seção. Antes de sair, confira se o rodapé indica **Salvo**.",
+        links: [{ target: "sequencias#publicacao", label: "Por que salvar e publicar são operações separadas" }]
       },
       {
         id: "modelos",
@@ -121,6 +123,10 @@ export const scopes: Topic[] = [
           {
             target: "duvidas#editar",
             label: "Não encontro o botão Editar"
+          },
+          {
+            target: "sequencias#edicao",
+            label: "O que muda ao salvar uma edição"
           }
         ]
       },

@@ -57,6 +57,14 @@ export const start: Topic[] = [
           {
             target: "validacao-api",
             label: "TI · Entender a validação e os erros da API"
+          },
+          {
+            target: "dados#relacoes",
+            label: "TI · Consultar o DER dos escopos"
+          },
+          {
+            target: "sequencias",
+            label: "TI · Acompanhar criação, edição e publicação"
           }
         ]
       }

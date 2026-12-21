@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
-  ArrowUpRight, BookOpen, Boxes, Building2, Check, ChevronRight, CircleHelp,
+  ArrowRightLeft, ArrowUpRight, BookOpen, Boxes, Building2, Check, ChevronRight, CircleHelp,
   ClipboardList, Contact, FileDown, FilePenLine, FileSearch, History, KeyRound,
   LayoutDashboard, Link2, Menu, Network, Paperclip, Search, ShieldCheck, SlidersHorizontal,
   Users, Workflow, X, type LucideIcon,
@@ -16,7 +16,7 @@ const icons: Record<string, LucideIcon> = {
   "novo-escopo": FilePenLine, consulta: FileSearch, anexos: Paperclip,
   relatorios: FileDown, "alteracao-em-massa": SlidersHorizontal, historico: History,
   perfis: Contact, prepostos: ClipboardList, organizacao: Building2, duvidas: CircleHelp,
-  arquitetura: Network, "validacao-api": ShieldCheck, dados: Boxes, integracoes: Workflow,
+  arquitetura: Network, "validacao-api": ShieldCheck, dados: Boxes, sequencias: ArrowRightLeft, integracoes: Workflow,
 };
 
 function Contents({ slug }: { slug: string }) {
