@@ -36,13 +36,19 @@ describe("Documentação pública", () => {
       .toContain("perfis#edicao");
     render(<Documentation />);
     const dialog = document.querySelector<HTMLDialogElement>("dialog.guide-results")!;
+    const menu = document.querySelector<HTMLDialogElement>("dialog.guide-side")!;
+    // jsdom não implementa os métodos nativos de <dialog>.
+    menu.close = () => menu.removeAttribute("open");
     dialog.showModal = () => dialog.setAttribute("open", "");
+    dialog.close = () => dialog.removeAttribute("open");
     const search = screen.getAllByRole("button", { name: /Buscar no manual/ })[0];
     fireEvent.click(search);
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "baixar excel" } });
     expect(within(dialog).getAllByRole("link").some(
       (item) => item.getAttribute("href") === "/documentacao/relatorios#transferencia",
     )).toBe(true);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Fechar busca" }));
+    expect(screen.queryByRole("searchbox")).toBeNull();
   });
 
   it("mantém únicos os endereços e resolve todos os links, inclusive os fluxos e o índice", () => {
