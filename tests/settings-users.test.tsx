@@ -38,6 +38,14 @@ const admin = {
   active: true,
   is_master: true,
 };
+const commercial = {
+  id: "com",
+  name: "Comercial",
+  code: "comercial",
+  is_system: true,
+  active: true,
+  color: "emerald",
+};
 const da = { name: "Analista DA", id: "da", color: "emerald", active: true };
 const old = { name: "Antiga", id: "old", color: "slate", active: false };
 const profile = {
@@ -78,7 +86,7 @@ beforeEach(() => {
   vi.mocked(http.get).mockImplementation(
     async (url: string) =>
       ({
-        data: url === "/users" ? [profile, me, inactive] : [admin, da, old],
+        data: url === "/users" ? [profile, me, inactive] : [admin, da, old, commercial],
       }) as Awaited<ReturnType<typeof http.get>>,
   );
 });
@@ -155,6 +163,20 @@ it("pede confirmação ao inativar e impede inativar a própria conta", async ()
   );
 });
 
+it("informa o alcance da tag Comercial e preserva o perfil Operação", async () => {
+  await openTeam();
+  fireEvent.click(button("Editar Júlia Torres"));
+  fireEvent.click(screen.getByLabelText("Antiga"));
+  fireEvent.click(screen.getByLabelText("Comercial"));
+  expect(screen.getByText(/Permite editar e publicar/)).toBeTruthy();
+  fireEvent.click(button("Salvar usuário"));
+  await waitFor(() =>
+    expect(http.put).toHaveBeenCalledWith(
+      "/users/user/a",
+      expect.objectContaining({ role: "operacao", tag_ids: ["da", "com"] }),
+    ),
+  );
+});
 it("separa perfil das tags operacionais e exige exclusividade da tag Admin", async () => {
   await openTeam();
   fireEvent.click(button("Editar Júlia Torres"));

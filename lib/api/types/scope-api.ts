@@ -9,6 +9,7 @@ import type { ScopeMetadataResponse } from "@/lib/api/types/scope-metadata";
 export type ScopeStatus = "draft" | "published" | "archived";
 export interface ScopeDetailResponse {
   id: string;
+  can_edit?: boolean;
   client_id?: string | null;
   client?: { razao_social: string; nome_resumido?: string | null; cnpj: string } | null;
   version?: number | null;

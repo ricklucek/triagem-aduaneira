@@ -11,6 +11,7 @@ import {
   UserRound,
 } from "lucide-react";
 import { useState } from "react";
+import { canEditScope, canManageScopes } from "@/lib/auth/scope-access";
 import { useAuthSession } from "@/lib/auth/session-storage";
 import { useScopeVersions } from "@/lib/api/hooks/use-scope-api";
 import type { ScopeDetailResponse } from "@/lib/api/types/scope-api";
@@ -114,7 +115,11 @@ export function ScopeHeading({
 }) {
   const role = useAuthSession()?.user.role;
   const inactive = record.status === "archived";
-  const editable = !inactive && (role === "admin" || role === "comercial");
+  const editable = canEditScope(
+    record.status,
+    record.can_edit,
+    canManageScopes(role),
+  );
   return (
     <div className="min-w-0 space-y-5 pb-5">
       <CompanyHeading

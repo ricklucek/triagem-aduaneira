@@ -39,6 +39,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/toast";
+import { canManageScopes } from "@/lib/auth/scope-access";
 import { useAuthSession } from "@/lib/auth/session-storage";
 import { http } from "@/lib/api/config/http";
 import { API_ROUTES } from "@/lib/api/config/routes";
@@ -199,7 +200,7 @@ function Workspace({
   refresh: () => Promise<void>;
 }) {
   const admin = user.role === "admin",
-    edit = admin || user.role === "comercial",
+    manage = canManageScopes(user.role),
     client = area === "clients";
   const key = [user.id, user.role, area, preset].join(":");
   const [previous] = useState(() => returnState(key, initial.revision));
@@ -342,7 +343,7 @@ function Workspace({
               <Download />
               Exportar Excel
             </PageAction>
-            {!client && edit && (
+            {!client && manage && (
               <>
                 <ActionDivider />
                 <PageAction primary asChild>
@@ -583,7 +584,7 @@ function Workspace({
                 area={area}
                 selected={selected}
                 admin={admin}
-                edit={edit}
+                manage={manage}
                 layout={layout}
                 tight={prefs.compact}
                 today={today}

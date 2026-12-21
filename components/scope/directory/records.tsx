@@ -36,6 +36,7 @@ import ScopeActivityDialog, {
   type ScopeActivityTarget,
 } from "@/components/scope/ScopeActivityDialog";
 import { scopeApi } from "@/lib/api/services/scopes";
+import { canEditScope } from "@/lib/auth/scope-access";
 import { cn } from "@/lib/utils";
 import {
   cnpj,
@@ -134,7 +135,7 @@ type Props = {
   layout: Layout;
   items: RecordRow[];
   admin: boolean;
-  edit: boolean;
+  manage: boolean;
   tight: boolean;
   today: string;
   sort: (k: Column) => void;
@@ -169,7 +170,7 @@ export function Records({
   layout,
   items,
   admin,
-  edit,
+  manage,
   tight,
   today,
   sort,
@@ -233,7 +234,7 @@ export function Records({
               </Link>
             </DropdownMenuItem>
           )}
-          {client && edit && !r.linked && (
+          {client && manage && !r.linked && (
             <DropdownMenuItem asChild>
               <Link href={"/scope/new?clientId=" + r.id}>
                 <Plus />
@@ -241,7 +242,7 @@ export function Records({
               </Link>
             </DropdownMenuItem>
           )}
-          {r.scopeId && edit && !inactive && (
+          {r.scopeId && canEditScope(r.status, r.canEdit, manage) && (
             <DropdownMenuItem asChild>
               <Link href={"/scope/" + r.scopeId + "?step=SOBRE_EMPRESA"}>
                 <PenLine />
@@ -263,7 +264,7 @@ export function Records({
               {inactive ? "Reativar" : "Inativar"}
             </DropdownMenuItem>
           )}
-          {!client && !inactive && edit && (
+          {!client && !inactive && manage && r.canEdit !== false && (
             <DropdownMenuItem
               variant="destructive"
               onSelect={() => setRemove(r)}

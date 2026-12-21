@@ -13,6 +13,7 @@ import {
   SidebarRail,
   useSidebar,
 } from "@/components/ui/sidebar";
+import { canManageScopes } from "@/lib/auth/scope-access";
 import { useAuthSession } from "@/lib/auth/session-storage";
 import { NavMain } from "./nav-main";
 import { NavOthers } from "./nav-others";
@@ -72,7 +73,12 @@ export function AppSidebar({
           <NavMain
             items={navigation.navMain}
             settings={navigation.settings}
-            action={navigation.action}
+            action={
+              navigation.action?.url === "/scope/new" &&
+              !canManageScopes(session?.user.role)
+                ? undefined
+                : navigation.action
+            }
           />
         </nav>
       </SidebarContent>

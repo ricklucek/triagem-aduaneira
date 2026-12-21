@@ -253,7 +253,7 @@ export function UserFormSheet({
                   <Info className="mt-0.5 size-4 shrink-0" />
                   {admin
                     ? "A tag Admin é exclusiva. Selecione outro perfil para atribuir funções operacionais."
-                    : "As tags definem quem aparece nas atribuições de escopos. Selecionar Admin substitui as outras tags e concede acesso administrativo."}
+                    : "As tags definem quem aparece nas atribuições de escopos. A tag Admin substitui as demais e concede acesso administrativo."}
                 </p>
                 <div className="grid gap-2 sm:grid-cols-2">
                   {visible.map((tag) => {
@@ -279,6 +279,12 @@ export function UserFormSheet({
                             {tag.name}
                             {tag.active ? "" : " (inativa)"}
                           </strong>
+                          {tag.is_system && tag.code === "comercial" && tag.active && (
+                            <span className="mt-1 block text-xs font-medium">
+                              Permite editar e publicar todos os escopos publicados
+                              da empresa e os próprios rascunhos, sem mudar o perfil.
+                            </span>
+                          )}
                           {tag.description && (
                             <span className="mt-1 block text-xs text-muted-foreground">
                               {tag.description}

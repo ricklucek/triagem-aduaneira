@@ -51,6 +51,7 @@ type Assignment = keyof typeof personal;
 export type RecordRow = {
   id: string;
   scopeId?: string | null;
+  canEdit?: boolean;
   clientId?: string | null;
   linked: boolean;
   active?: boolean;
