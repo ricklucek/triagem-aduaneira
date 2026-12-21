@@ -34,6 +34,9 @@ import { PageActions, PageAction } from "@/components/ui/page-actions";
 import { Skeleton } from "@/components/ui/skeleton";
 import { normalizeText } from "@/lib/normalize";
 import { toast } from "@/components/ui/toast";
+import { canManageScopes } from "@/lib/auth/scope-access";
+import { useAuthSession } from "@/lib/auth/session-storage";
+import { PageLoading } from "@/components/scope/PageLoading";
 import { useClient } from "@/lib/api/hooks/use-clients-api";
 import { useScopeTemplates } from "@/lib/api/hooks/use-scope-api";
 import { clientsApi } from "@/lib/api/services/clients";
@@ -48,6 +51,18 @@ function formatDate(value: string) {
 }
 
 export default function NewScopePage() {
+  const session = useAuthSession();
+  if (!session) return <PageLoading label="Carregando perfil…" />;
+  if (!canManageScopes(session.user.role))
+    return (
+      <p role="alert" className="p-6">
+        Somente os perfis Comercial e Administrador podem criar escopos.
+      </p>
+    );
+  return <NewScopeForm />;
+}
+
+function NewScopeForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const clientId = searchParams.get("clientId")?.trim() || null;

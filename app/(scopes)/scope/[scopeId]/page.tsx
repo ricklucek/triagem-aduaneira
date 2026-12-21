@@ -9,10 +9,13 @@ import { PageLoading } from "@/components/scope/PageLoading";
 import { Card } from "@/components/ui/form-layout";
 import { useScope, useScopeMetadata } from "@/lib/api/hooks/use-scope-api";
 import { scopeApi } from "@/lib/api/services/scopes";
+import { canEditScope, canManageScopes } from "@/lib/auth/scope-access";
+import { useAuthSession } from "@/lib/auth/session-storage";
 import { Badge } from "@/components/ui/badge";
 import type { ScopeResponsible } from "@/lib/api/types/scope-metadata";
 
 export default function ScopeDetailPage() {
+  const session = useAuthSession();
   const { scopeId } = useParams<{ scopeId: string }>();
 
   const {
@@ -71,6 +74,16 @@ export default function ScopeDetailPage() {
             Voltar à lista de escopos
           </Link>
         </Card>
+      </div>
+    );
+
+  if (!canEditScope(statusCode, scopeResponse.can_edit, canManageScopes(session?.user.role)))
+    return (
+      <div role="alert" className="p-6">
+        Você tem acesso apenas à consulta deste escopo.{" "}
+        <Link className="text-action underline" href={`/scope/view/${scopeId}`}>
+          Visualizar escopo
+        </Link>
       </div>
     );
 

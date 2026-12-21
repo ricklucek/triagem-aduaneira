@@ -18,13 +18,17 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn() }),
   useSearchParams: () => new URLSearchParams(window.location.search),
 }));
+const user = vi.hoisted(() => ({ id: "me", role: "comercial" }));
 vi.mock("@/lib/auth/session-storage", () => ({
-  useAuthSession: () => ({ user: { id: "me", role: "comercial" } }),
+  useAuthSession: () => ({ user }),
 }));
 vi.mock("@/lib/api/config/http", () => ({
   http: { get: vi.fn(), put: vi.fn() },
 }));
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  user.role = "comercial";
+});
 const day = "2026-12-13";
 const record: RecordRow = {
   id: "s1",
@@ -37,6 +41,30 @@ const record: RecordRow = {
   payment: "TRANSFERENCIA",
   date: "2026-06-14T02:59:59Z",
 };
+
+it.each(["scopes", "mine", "clients"] as const)(
+  "oferece edição sem conceder criação ou exclusão em %s",
+  async (area) => {
+    user.role = "operacao";
+    const items = [{ ...record, canEdit: true }];
+    vi.mocked(http.get).mockImplementation(
+      async (url: string) =>
+        ({ data: url.endsWith("/preferences") ? null : { items } }) as Awaited<
+          ReturnType<typeof http.get>
+        >,
+    );
+    render(<Directory area={area} />);
+    const trigger = await screen.findByRole("button", {
+      name: "Ações de Exemplo Ltda",
+    });
+    expect(screen.queryByText("Novo escopo")).toBeNull();
+    fireEvent.keyDown(trigger, { key: "Enter" });
+    const edit = await screen.findByRole("menuitem", { name: "Editar escopo" });
+    expect(edit.getAttribute("href")).toBe("/scope/s1?step=SOBRE_EMPRESA");
+    expect(screen.queryByText("Excluir escopo")).toBeNull();
+    expect(screen.queryByText("Inativar")).toBeNull();
+  },
+);
 
 it("distingue cliente sem escopo de vínculo restrito e abre o cadastro pelo nome resumido", async () => {
   const items = [

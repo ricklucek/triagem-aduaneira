@@ -13,6 +13,7 @@ import { collectScopeExportDocument } from "@/lib/scope/export-scope";
 const state = vi.hoisted(() => ({
   query: "",
   role: "admin",
+  canEdit: undefined as boolean | undefined,
   archived: false,
   partial: false,
   versions: vi.fn((id: string | null) => ({
@@ -44,6 +45,7 @@ vi.mock("@/lib/api/hooks/use-scope-api", () => ({
   useScope: () => ({
     data: {
       id: "s1",
+      can_edit: state.canEdit,
       client_id: "c1",
       client: {
         razao_social: "Atlas Ltda.",
@@ -106,6 +108,7 @@ beforeEach(() => {
   state.archived = false;
   state.partial = false;
   state.role = "admin";
+  state.canEdit = undefined;
   state.versions.mockClear();
 });
 afterEach(cleanup);
@@ -223,6 +226,25 @@ describe("Consulta de escopos", () => {
     expect(fields).toContain("Transferência");
     expect(fields).toContain("Ana Lima");
     expect(JSON.stringify(data)).not.toContain("valor-de-teste");
+  });
+
+  it("atualiza Editar conforme a permissão da API, mesmo com perfil antigo na sessão", () => {
+    state.role = "operacao";
+    state.canEdit = true;
+    const view = render(<ViewScope id="s1" />);
+    expect(
+      screen.getByRole("link", { name: "Editar escopo" }).getAttribute("href"),
+    ).toBe("/scope/s1?step=SOBRE_EMPRESA");
+
+    state.role = "comercial";
+    state.canEdit = false;
+    view.rerender(<ViewScope id="s1" />);
+    expect(screen.queryByRole("link", { name: "Editar escopo" })).toBeNull();
+
+    state.canEdit = true;
+    state.archived = true;
+    view.rerender(<ViewScope id="s1" />);
+    expect(screen.queryByRole("link", { name: "Editar escopo" })).toBeNull();
   });
 
   it.each([
