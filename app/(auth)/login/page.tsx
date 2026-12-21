@@ -1,9 +1,10 @@
 "use client";
 
 import { FormEvent, useState } from "react";
+import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { Eye, EyeOff, LoaderCircle } from "lucide-react";
+import { ArrowUpRight, BookOpen, Eye, EyeOff, LoaderCircle } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -56,10 +57,10 @@ export default function LoginPage() {
         </p>
       </div>
 
-      <div className="flex items-center justify-center px-7 py-8 md:p-12">
+      <div className="grid grid-rows-[1fr_auto_1fr] justify-items-center gap-6 px-7 py-6 md:px-12">
         <form
           onSubmit={onSubmit}
-          className="w-full max-w-sm"
+          className="row-start-2 w-full max-w-sm"
           aria-busy={loading}
         >
           <h1 className="font-heading text-2xl font-bold tracking-tight sm:text-[1.7rem]">
@@ -124,6 +125,19 @@ export default function LoginPage() {
             {loading ? "Entrando..." : "Entrar"}
           </Button>
         </form>
+        <footer className="row-start-3 self-end">
+          <Link
+            href="/documentacao"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-primary focus-visible:outline-2 focus-visible:outline-primary"
+          >
+            <BookOpen className="size-4" aria-hidden />
+            Documentação da plataforma
+            <ArrowUpRight className="size-3.5" aria-hidden />
+            <span className="sr-only"> (abre em nova aba)</span>
+          </Link>
+        </footer>
       </div>
     </main>
   );
