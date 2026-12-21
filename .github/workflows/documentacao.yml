@@ -1,0 +1,59 @@
+name: Documentação de escopos
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, edited, synchronize, reopened, ready_for_review]
+
+permissions:
+  pull-requests: read
+
+jobs:
+  manual:
+    name: Revisão do manual
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Conferir o impacto na documentação
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const pr = context.payload.pull_request;
+
+            async function changedFiles(repository, pull) {
+              const files = await github.paginate(github.rest.pulls.listFiles, {
+                owner, repo: repository, pull_number: pull.number, per_page: 100,
+              });
+              if (files.length !== pull.changed_files) {
+                throw new Error("Lista de arquivos incompleta. Atualize ou divida o PR.");
+              }
+              return files;
+            }
+
+            const files = await changedFiles(repo, pr);
+            const paths = files.flatMap(file => [file.filename, file.previous_filename].filter(Boolean));
+            const touchesProduct = paths.some(path => !path.startsWith("app/documentacao/") &&
+              /^(app\/|components\/|domain\/|lib\/|hooks\/|utils\/|data\/|public\/|package\.json$|next\.config\.|middleware\.|proxy\.)/.test(path));
+            if (!touchesProduct) {
+              core.info("Sem alteração em arquivos de produto.");
+              return;
+            }
+
+            function updatesManual(changes) {
+              return changes.some(file =>
+                /^app\/documentacao\/_content\/(?!types\.ts$|index\.ts$).+\.ts$/.test(file.filename)
+                && file.changes > 0
+              );
+            }
+
+            const body = (pr.body || "").replace(/<!--[\s\S]*?-->/g, "");
+            const reason = body.match(/^Sem impacto no manual:[ \t]*(.+)$/im)?.[1].trim();
+            if (reason && reason.length >= 24 && !/^\W*(?:TODO|N\/A|preencher|descreva|explique)\b/i.test(reason)) {
+              core.info("Justificativa registrada. Revisar no corpo do PR.");
+              return;
+            }
+
+            if (!updatesManual(files)) {
+              core.setFailed("Atualize o artigo em app/documentacao/_content ou explique no corpo do PR: Sem impacto no manual: motivo (mínimo de 24 caracteres).");
+            }

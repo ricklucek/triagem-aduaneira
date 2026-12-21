@@ -47,43 +47,94 @@ export const reference: Topic[] = [
   },
   {
     slug: "arquitetura",
-    title: "Arquitetura",
-    intro: "A plataforma separa a interface que a equipe usa, as regras de negócio e a guarda das informações. O manual é público e funciona sem consultar dados da operação.",
+    title: "Arquitetura e tecnologias",
+    intro: "Ao clicar em Publicar, você usa três partes da plataforma: a tela que confere o formulário, a API que aplica as regras e o banco que registra a versão.",
     sections: [
       {
         id: "componentes",
         title: "Como as partes se conectam",
         diagram: "architecture",
+        text: "A interface envia requisições HTTP à API e recebe dados em JSON. Em um envio de anexo, a API autoriza a transferência e confere o arquivo antes de disponibilizá-lo. O desenho mostra as responsabilidades de cada parte."
+      },
+      {
+        id: "tecnologias",
+        title: "Qual é o papel de cada tecnologia?",
         bullets: [
-          "**Interface web:** apresenta páginas, validações do formulário, filtros, indicadores e relatórios.",
-          "**API:** identifica a pessoa, verifica o acesso à operação solicitada e aplica regras como o vínculo único entre cliente e escopo.",
-          "**Banco relacional:** mantém cadastros, vínculos, versões, referências de arquivos e histórico.",
-          "**Armazenamento de arquivos:** mantém os documentos separados do conteúdo do formulário."
+          "**Next.js, React e TypeScript** organizam as páginas, os componentes e os tipos de dados da interface. O site é publicado na Vercel. A documentação usa páginas estáticas e pode ser lida sem consultar a API.",
+          "**Tailwind CSS** define a apresentação da interface. O **Zod** confere os valores do formulário em tempo de execução, inclusive as condições que dependem da operação escolhida.",
+          "**Python e Flask** recebem as requisições da aplicação no Cloud Run. O **Marshmallow** interpreta e valida parâmetros em rotas como a listagem de escopos e organiza respostas da API.",
+          "**SQLAlchemy** representa os registros e seus vínculos em Python e agrupa gravações em transações. O **PostgreSQL** gerenciado pelo Supabase armazena os dados. Um pool de conexões permite reutilizar conexões com o banco.",
+          "**Google Cloud Storage** guarda os arquivos em armazenamento privado. O banco mantém as informações que ligam cada anexo ao escopo."
         ]
       },
       {
         id: "publicacao",
         title: "O que acontece ao publicar",
+        text: "Imagine que um escopo esteja na versão 3 e que a equipe troque o responsável comercial.",
         steps: [
-          "A interface verifica as etapas e indica os campos que precisam de correção.",
-          "Ao receber os dados, a API verifica o acesso e a consistência do cadastro. Salvar as edições e publicar são ações distintas.",
-          "Ao publicar, o sistema registra uma versão. A visualização permite conferir o número e a data da publicação."
+          "**Conferir.** O formulário verifica as etapas aplicáveis. Se houver uma pendência, mostra o campo que precisa de correção.",
+          "**Salvar.** A API recebe os dados, confere o acesso e atualiza o conteúdo em edição, os vínculos e a auditoria. O número da publicação continua 3.",
+          "**Publicar.** Em uma segunda requisição, a API lê o conteúdo salvo, atualiza a cópia publicada, registra a versão 4 e o evento de publicação. O banco confirma essas gravações em conjunto."
         ],
-        note: "Uma mensagem de falha após salvar não confirma que a publicação foi concluída. Confira a versão antes de repetir a ação."
+        note: "Se o salvamento foi confirmado e a publicação falhou, a edição pode estar salva sem uma nova versão. Se a resposta se perdeu, consulte o número da versão e o Histórico antes de repetir.",
+        links: [
+          { target: "dados#versoes", label: "Comparar conteúdo em edição, versão e histórico" }
+        ]
       },
       {
         id: "permissoes",
         title: "Onde o acesso é verificado",
-        text: "A disponibilidade dos comandos na tela depende do perfil, das tags e do estado do registro. O serviço verifica a autorização de cada operação. Um link para uma página não transfere a permissão de quem o enviou.",
+        text: "A interface mostra os comandos disponíveis para o registro. A API confere novamente as permissões ao receber uma alteração. Uma pessoa com a tag Comercial pode editar um publicado sem receber, por isso, permissão para gerenciar anexos.",
         links: [
-          {
-            target: "perfis#edicao",
-            label: "Regras de edição por perfil e tag"
-          },
-          {
-            target: "dados#versoes",
-            label: "Diferença entre versão e evento"
-          }
+          { target: "validacao-api#identidade", label: "Como a API verifica a identidade e a autorização" },
+          { target: "perfis#edicao", label: "Regras de edição por perfil e tag" }
+        ]
+      }
+    ]
+  },
+  {
+    slug: "validacao-api",
+    title: "Validação de dados na API",
+    intro: "Um campo preenchido corretamente ainda pode entrar em conflito com outro cadastro. A interface, a API e o banco respondem a perguntas diferentes.",
+    sections: [
+      {
+        id: "formulario",
+        title: "O formulário está completo?",
+        text: "Ao clicar em Próximo, o formulário valida a etapa atual. Salvar rascunho e Publicar verificam o conjunto de etapas aplicáveis. O Zod identifica os campos com problema e a interface conduz a pessoa à seção correspondente.",
+        note: "Exemplo: sem operação selecionada, o formulário pede ao menos uma opção. Se a empresa só importa, os campos exclusivos de exportação não entram na validação completa."
+      },
+      {
+        id: "identidade",
+        title: "Quem fez a solicitação?",
+        text: "Após o login, a plataforma usa um token de acesso no formato JWT para identificar a sessão. A API verifica a validade do token e se a conta continua ativa. Quando a sessão permite renovação, a interface pode obter um novo token de acesso sem pedir a senha novamente.",
+        bullets: [
+          "**Autenticação** identifica quem fez a requisição. **Autorização** determina se essa pessoa pode executar a ação para aquele escopo.",
+          "Na edição individual, a API limita a consulta à organização e aos registros visíveis, confere a permissão de edição e impede mudanças em inativos. Um rascunho de outro autor não se torna editável só pela tag Comercial."
+        ]
+      },
+      {
+        id: "regras",
+        title: "Quais dados a API verifica?",
+        bullets: [
+          "**Consultas:** na listagem de escopos, o Marshmallow verifica, entre outros parâmetros, a situação permitida, o tamanho da página e o ponto de início dos resultados.",
+          "**Gravação:** o serviço combina o JSON recebido com a estrutura padrão do formulário e as configurações da organização. Padroniza os códigos de atividade econômica (CNAE) e trata o CNPJ sem a máscara para localizar a empresa.",
+          "**Vínculos:** antes de associar o cliente, o serviço verifica se já existe outro escopo para a mesma empresa. Na alteração em massa, confere também a função da pessoa de destino e a compatibilidade da operação."
+        ],
+        note: "Normalizar um dado não comprova que ele é verdadeiro. Remover a máscara de um CNPJ, consultar o cadastro público e verificar se há escopo vinculado são três operações diferentes. As verificações de preenchimento do formulário e as da API não são idênticas."
+      },
+      {
+        id: "respostas",
+        title: "Como interpretar uma recusa",
+        text: "Considere a mensagem junto com o código HTTP. Estes são exemplos de situações, não uma lista de todos os erros possíveis.",
+        bullets: [
+          "**400 · Dados inválidos.** Um parâmetro não atende à regra esperada, como uma situação inexistente na consulta. Revise os filtros.",
+          "**401 · Sessão inválida.** Se a renovação não resolver, entre novamente com a conta da plataforma.",
+          "**403 · Ação não permitida.** Confira o perfil, a tag e a ação solicitada. Fazer login de novo não concede uma permissão ausente.",
+          "**409 · Conflito.** Se o cliente já tiver escopo, abra o existente. Se o escopo estiver inativo, solicite a reativação ao administrador."
+        ],
+        links: [
+          { target: "duvidas#editar", label: "O que verificar quando o botão Editar não aparece" },
+          { target: "dados#consistencia", label: "Como o banco evita vínculos duplicados" }
         ]
       }
     ]
@@ -91,22 +142,45 @@ export const reference: Topic[] = [
   {
     slug: "dados",
     title: "Modelo de dados",
-    intro: "O cliente identifica a empresa. O escopo reúne as condições de atendimento e conecta a empresa à equipe, aos serviços e aos documentos.",
+    intro: "No PostgreSQL, a plataforma combina registros relacionados e documentos JSON. Cada representação facilita uma tarefa diferente: consultar uma carteira, reconstruir um formulário ou conferir uma publicação.",
     sections: [
       {
         id: "relacoes",
         title: "Cadastros e vínculos",
+        diagram: "data",
+        text: "O cliente identifica a empresa. Um escopo vinculado reúne as instruções de importação e exportação. É possível começar um rascunho antes de completar a identificação da empresa.",
         bullets: [
-          "**Cliente e escopo:** um cliente pode estar sem escopo ou ter um único escopo vinculado. Inativar não libera o vínculo.",
-          "**Escopo e operações:** importação e exportação podem coexistir. Cada operação tem seus serviços e atribuições.",
-          "**Equipe:** quem criou, quem responde comercialmente e quem atua como analista podem ser pessoas diferentes.",
-          "**Prepostos:** as localidades organizam os atendimentos, as tarifas e os vínculos com credenciados."
+          "**Equipe:** o autor, o responsável comercial e os analistas podem ser pessoas diferentes. Os vínculos registram a função e permitem localizar a carteira de cada pessoa.",
+          "**Serviços:** o catálogo identifica tipos de serviço. Os registros vinculados ao escopo indicam quais estão habilitados e guardam condições específicas.",
+          "**Prepostos:** os atendimentos se relacionam a localidades, tarifas e credenciados. Os documentos anexados têm vínculo próprio com o escopo."
+        ]
+      },
+      {
+        id: "json",
+        title: "Por que guardar também o formulário em JSON?",
+        text: "Um escopo de importação pode ter blocos diferentes de um escopo de exportação. O JSON conserva essa estrutura, incluindo listas, observações e campos condicionais. Já as relações permitem consultar pessoas e serviços sem reconstruir cada formulário.",
+        note: "Exemplo: ao substituir o responsável comercial, a API atualiza a informação no formulário e sincroniza os vínculos usados nas consultas. Um vínculo de atribuição que deixou de valer pode ser marcado como inativo."
+      },
+      {
+        id: "consistencia",
+        title: "Como o banco evita duplicidades",
+        bullets: [
+          "**Unicidade:** dentro de uma organização, o mesmo CNPJ não pode identificar dois cadastros. Um cliente não pode estar ligado a dois escopos, mesmo que um deles esteja inativo.",
+          "**Chaves estrangeiras:** relacionam registros pelos identificadores. É assim que a versão aponta para o escopo ao qual pertence. O número da versão é único dentro daquele escopo.",
+          "**Transações:** na edição individual, a API bloqueia a linha do escopo enquanto processa a gravação. Se identificar outro escopo para o cliente, cancela a transação em andamento. A operação anterior já confirmada permanece válida."
+        ],
+        links: [
+          { target: "validacao-api#regras", label: "Onde a API verifica as regras de vínculo" }
         ]
       },
       {
         id: "versoes",
         title: "Rascunho, versão e evento",
-        text: "O rascunho representa o trabalho de edição. A versão identifica uma publicação ou uma atualização versionada. Um evento explica uma ação no tempo: quem fez, quando e o que mudou. Uma inativação gera histórico sem criar uma nova publicação.",
+        bullets: [
+          "**Conteúdo em edição:** o formulário salvo pode mudar antes da próxima publicação, inclusive em um escopo que já está publicado.",
+          "**Cópia publicada:** reúne os dados da publicação vigente. O histórico de versões conserva cópias numeradas com a autoria e a data.",
+          "**Evento de auditoria:** identifica uma ação, o momento e o autor. Nas edições, permite comparar os valores anteriores e posteriores. Uma inativação gera um evento sem criar uma nova publicação."
+        ],
         note: "Os anexos pertencem ao escopo atual. Consultar uma versão antiga não reconstrói a lista de arquivos daquela data."
       },
       {
@@ -143,8 +217,10 @@ export const reference: Topic[] = [
         steps: [
           "A plataforma confere se o usuário pode enviar arquivos e quais limites se aplicam ao escopo.",
           "O documento é transferido para armazenamento privado. A transferência ainda precisa ser confirmada.",
-          "Após a confirmação, o documento aparece na lista de anexos do escopo. Se a tela indicar falha, use a opção de repetir no arquivo afetado e confira a lista antes de reenviar."
+          "A API compara o tamanho e o tipo recebidos com o envio autorizado. Para formatos como PDF e PNG, confere os bytes iniciais. No caso do XML, analisa a estrutura do documento inteiro.",
+          "Depois da confirmação, o arquivo fica disponível. O banco guarda a referência, o nome, o tamanho e o vínculo com o escopo. O conteúdo do arquivo fica no armazenamento privado."
         ],
+        note: "Um XML com estrutura válida não equivale a uma nota fiscal validada. A conferência do anexo não verifica o leiaute fiscal nem a autorização do documento.",
         links: [
           {
             target: "anexos",
@@ -155,7 +231,7 @@ export const reference: Topic[] = [
       {
         id: "exportacao",
         title: "Saída em PDF e Excel",
-        text: "O PDF individual organiza as informações de um escopo para leitura. A planilha individual permite consultar os campos desse registro. A exportação de listas reúne o conjunto filtrado ou selecionado. Os arquivos baixados refletem o momento da geração; uma edição posterior exige nova exportação.",
+        text: "A interface usa **jsPDF** para gerar PDFs e **ExcelJS** para montar as planilhas. O PDF individual organiza as informações de um escopo para leitura. A planilha individual permite consultar os campos desse registro. A exportação de listas reúne o conjunto filtrado ou selecionado. Os arquivos baixados refletem o momento da geração; uma edição posterior exige nova exportação.",
         links: [
           {
             target: "relatorios#transferencia",

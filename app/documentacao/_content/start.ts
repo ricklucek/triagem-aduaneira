@@ -53,6 +53,10 @@ export const start: Topic[] = [
           {
             target: "arquitetura",
             label: "TI · Entender a arquitetura e o fluxo dos dados"
+          },
+          {
+            target: "validacao-api",
+            label: "TI · Entender a validação e os erros da API"
           }
         ]
       }
