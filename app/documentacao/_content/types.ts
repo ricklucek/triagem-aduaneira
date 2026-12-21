@@ -5,7 +5,7 @@ export type Section = {
   steps?: string[];
   bullets?: string[];
   note?: string;
-  diagram?: "client" | "architecture";
+  diagram?: "client" | "architecture" | "data";
   links?: { target: string; label: string }[];
 };
 

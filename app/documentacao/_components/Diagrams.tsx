@@ -1,8 +1,22 @@
 import Link from "next/link";
-import { ArrowDown, ArrowUpRight, Database, FolderOpen, Monitor, Server, Users } from "lucide-react";
+import { ArrowDown, ArrowUpRight, Database, FileText, FolderOpen, History, Monitor, Server, Users } from "lucide-react";
+import type { Section } from "../_content/types";
 import { manualUrl } from "../_content";
 
-export function Diagram({ type }: { type: "architecture" | "client" }) {
+export function Diagram({ type }: { type: NonNullable<Section["diagram"]> }) {
+  if (type === "data") {
+    return (
+      <figure className="guide-flow">
+        <figcaption><Users /> Cliente</figcaption>
+        <ArrowDown aria-hidden />
+        <strong><FileText /> Nenhum ou um escopo</strong>
+        <div className="guide-branches">
+          <div><Users /><b>Atribuições e serviços</b><span>Vínculos do atendimento</span></div>
+          <div><History /><b>Versões</b><span>Uma cópia por versão</span></div>
+        </div>
+      </figure>
+    );
+  }
   if (type === "client") {
     return (
       <figure className="guide-flow">
@@ -24,12 +38,12 @@ export function Diagram({ type }: { type: "architecture" | "client" }) {
   }
   return (
     <figure className="guide-flow">
-      <figcaption><Monitor /> Interface web</figcaption>
+      <figcaption><Monitor /> Interface · Next.js e React</figcaption>
       <ArrowDown aria-hidden />
-      <strong><Server /> API da plataforma</strong>
+      <strong><Server /> API · Python e Flask</strong>
       <div className="guide-branches">
-        <div><Database /><b>Banco relacional</b><span>Cadastros e versões</span></div>
-        <div><FolderOpen /><b>Armazenamento privado</b><span>Documentos anexados</span></div>
+        <div><Database /><b>PostgreSQL</b><span>Cadastros e versões</span></div>
+        <div><FolderOpen /><b>Cloud Storage</b><span>Documentos anexados</span></div>
       </div>
     </figure>
   );
