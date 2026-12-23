@@ -9,6 +9,7 @@ import {
   within,
 } from "@testing-library/react";
 import ScopeWizard from "@/components/scope/ScopeWizard";
+import { ExportacaoSchema, ServicosExportacaoSchema } from "@/domain/scope/schema";
 import { escopoFormDefault } from "@/domain/scope/defaults";
 import type { EscopoForm } from "@/domain/scope/types";
 
@@ -47,6 +48,17 @@ function Editor({ initial = escopoFormDefault }: { initial?: EscopoForm }) {
       status="draft"
     />
   );
+}
+
+function companyDraft() {
+  const form = structuredClone(escopoFormDefault);
+  Object.assign(form.sobreEmpresa, {
+    razaoSocial: "Empresa de teste",
+    cnpj: "11223344000100",
+    enderecoCompletoEscritorio: "Rua de teste, 1",
+    responsavelComercial: "comercial",
+  });
+  return form;
 }
 
 beforeEach(() => {
@@ -95,6 +107,68 @@ describe("Manutenção do escopo", () => {
     await screen.findByDisplayValue("Isento");
     expect(screen.getByDisplayValue("Nome revisado")).toBeTruthy();
     expect(state.lookup).toHaveBeenCalledTimes(1);
+  });
+
+  it("formata o CNAE do cartão CNPJ, preserva a descrição avulsa e avança", async () => {
+    const initial = companyDraft();
+    render(<Editor initial={initial} />);
+    const main = screen.getByLabelText(/^CNAE principal/);
+    const secondary = screen.getByLabelText(/^CNAEs secundários/);
+    const activity = "Comércio atacadista de alimentos para animais";
+    const description = "Outros representantes comerciais e agentes do comércio especializado em produtos não especificados anteriormente";
+    fireEvent.change(main, { target: { value: "46.23-1-09 - " + activity } });
+    fireEvent.blur(main);
+    expect(screen.getByDisplayValue("4623-1/09 - " + activity)).toBeTruthy();
+    fireEvent.change(secondary, { target: { value: description } });
+    expect(screen.getByText(/atividades sem código/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Próximo" }));
+    await waitFor(() => expect(state.push).toHaveBeenCalled());
+    expect(state.save.mock.calls[0][0].sobreEmpresa).toMatchObject({
+      cnaePrincipal: "4623-1/09 - " + activity,
+      cnaeSecundario: description,
+    });
+  });
+
+  it("aponta a linha original de um código incompleto e não salva a etapa", async () => {
+    const initial = companyDraft();
+    initial.sobreEmpresa.cnaePrincipal = "Comércio atacadista";
+    initial.sobreEmpresa.cnaeSecundario = "Serviços\n\n123456 - Atividade";
+    render(<Editor initial={initial} />);
+    fireEvent.click(screen.getByRole("button", { name: "Próximo" }));
+    const sheet = within(await screen.findByRole("dialog"));
+    expect(sheet.getByText(/Linha 3: Confira os 7 dígitos/)).toBeTruthy();
+    expect(state.save).not.toHaveBeenCalled();
+    expect(state.push).not.toHaveBeenCalled();
+  });
+
+  it("normaliza dados antigos mesmo ao publicar sem abrir Sobre a Empresa", async () => {
+    state.query = "step=ANEXOS";
+    const initial = companyDraft();
+    initial.sobreEmpresa.cnaePrincipal = "Comércio atacadista";
+    initial.sobreEmpresa.cnaeSecundario = " 4618499 | Representantes\r\n\r\nServiços 24 horas";
+    initial.operacao.tipos = ["EXPORTACAO"];
+    initial.operacao.exportacao = ExportacaoSchema.parse({
+      analistaDA: ["analista"], produtosExportados: "Peças",
+    });
+    const disabled = { habilitado: false };
+    initial.servicos.exportacao = ServicosExportacaoSchema.parse({
+      despachoAduaneiroExportacao: { ...disabled, tipoValor: "" },
+      assessoria: { ...disabled, tipoValor: "" },
+      preposto: disabled,
+      certificadoOrigem: disabled,
+      certificadoFitossanitario: disabled,
+      outrosCertificados: disabled,
+      freteInternacional: disabled,
+      seguroInternacional: disabled,
+      freteRodoviario: disabled,
+    });
+    render(<Editor initial={initial} />);
+    fireEvent.click(screen.getByRole("button", { name: "Publicar" }));
+    await waitFor(() => expect(state.publish).toHaveBeenCalledOnce());
+    expect(state.save.mock.calls[0][0].sobreEmpresa).toMatchObject({
+      cnaePrincipal: "Comércio atacadista",
+      cnaeSecundario: "4618-4/99 - Representantes\nServiços 24 horas",
+    });
   });
 
   it("altera as etapas conforme as operações, sem salvar só por trocar de seção", () => {

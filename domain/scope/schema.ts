@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { areCanonicalCnaeLines, isCanonicalCnae } from "./cnae";
+import { parseCnae, parseCnaeLines } from "./cnae";
 import { getIcmsDestinations } from "./destination";
 
 export const SimNaoSchema = z.enum(["SIM", "NAO"]);
@@ -675,20 +675,14 @@ export const EscopoSchema = z
         .trim()
         .min(1, "Endereço do escritório é obrigatório"),
       enderecoCompletoArmazem: z.string().trim().optional().nullable(),
-      cnaePrincipal: z
-        .string()
-        .trim()
-        .min(1, "CNAE principal é obrigatório")
-        .refine(isCanonicalCnae, "Informe no formato 0000-0/00 - Descrição"),
-      cnaeSecundario: z
-        .string()
-        .trim()
-        .optional()
-        .nullable()
-        .refine(
-          areCanonicalCnaeLines,
-          "Informe um CNAE por linha no formato 0000-0/00 - Descrição",
-        ),
+      cnaePrincipal: z.string().superRefine((value, ctx) => {
+        const { error } = parseCnae(value);
+        if (error) ctx.addIssue({ code: "custom", message: error });
+      }),
+      cnaeSecundario: z.string().nullish().superRefine((value, ctx) => {
+        const { error } = parseCnaeLines(value);
+        if (error) ctx.addIssue({ code: "custom", message: error });
+      }),
       regimeTributacao: RegimeTributacaoSchema,
       responsavelComercial: ResponsavelComercialSchema,
       modalidadeRadar: z.enum([
