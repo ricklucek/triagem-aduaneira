@@ -23,7 +23,7 @@ import type { ClientApi } from "@/lib/api/types/client-api";
 import { formatCNPJ } from "@/utils/format";
 import { clientsApi } from "@/lib/api/services/clients";
 import { publicApi } from "@/lib/api/services/public";
-import { formatCnae } from "@/domain/scope/cnae";
+import { formatCnae, checkCnae, checkCnaeLines } from "@/domain/scope/cnae";
 
 type Props = {
   form: EscopoForm;
@@ -43,6 +43,8 @@ export default function StepSobreEmpresa({
   onExistingScopeChange,
 }: Props) {
   const s = form.sobreEmpresa;
+  const principal = checkCnae(s.cnaePrincipal ?? "");
+  const secondary = checkCnaeLines(s.cnaeSecundario);
   const [loadingCnpj, setLoadingCnpj] = useState(false);
   const [lookupError, setLookupError] = useState<string | null>(null);
   const [checkingScope, setCheckingScope] = useState(false);
@@ -330,23 +332,27 @@ export default function StepSobreEmpresa({
           <Field
             label="CNAE principal"
             required
-            hint="Formato: 0000-0/00 - Descrição"
-            error={errors["cnaePrincipal"]}
+            hint={principal.missingCode
+              ? "Sem código. A descrição será salva como informada."
+              : "Cole como no cartão CNPJ. Ex.: 46.23-1-09 - Comércio atacadista."}
+            error={errors.cnaePrincipal ? principal.error : undefined}
           >
             <TextInput
-              invalid={Boolean(errors["cnaePrincipal"])}
+              invalid={Boolean(errors.cnaePrincipal && principal.error)}
               name="cnaePrincipal"
-              value={s.cnaePrincipal}
+              value={s.cnaePrincipal ?? ""}
               onChange={(e) => patch({ cnaePrincipal: e.target.value })}
             />
           </Field>
           <Field
             label="CNAEs secundários"
-            hint="Um por linha: 0000-0/00 - Descrição"
-            error={errors["cnaeSecundario"]}
+            hint={secondary.missingCode
+              ? "Há atividades sem código. As descrições serão mantidas. Use uma por linha."
+              : "Opcional. Uma atividade por linha, com ou sem código."}
+            error={errors.cnaeSecundario ? secondary.error : undefined}
           >
             <TextArea
-              invalid={Boolean(errors["cnaeSecundario"])}
+              invalid={Boolean(errors.cnaeSecundario && secondary.error)}
               name="cnaeSecundario"
               value={s.cnaeSecundario ?? ""}
               onChange={(e) => patch({ cnaeSecundario: e.target.value })}

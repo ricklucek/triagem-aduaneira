@@ -58,6 +58,17 @@ export const scopes: Topic[] = [
         links: [{ target: "sequencias#criacao", label: "Quando o rascunho é criado" }]
       },
       {
+        id: "cnaes",
+        title: "Preencher o CNAE principal e os secundários",
+        text: "Em **Sobre a Empresa**, informe uma atividade principal. Os **CNAEs secundários** são opcionais. Cole uma atividade por linha.",
+        bullets: [
+          "Com código: cole o código e a descrição como aparecem no cartão CNPJ. **46.23-1-09**, **4623-1/09** e **4623109** representam a mesma atividade. Não é preciso trocar a pontuação. Na consulta automática, a tela usa o formato do cartão.",
+          "Sem código: digite a descrição. O aviso permite continuar e o sistema mantém o texto sem atribuir um número.",
+          "Se começar pelo código, confira os sete dígitos e acrescente a descrição. Nos secundários, a mensagem indica a linha a corrigir, contando também as linhas em branco."
+        ],
+        note: "A formatação não confirma se a atividade pertence à empresa. Confira os dados no comprovante de inscrição do CNPJ."
+      },
+      {
         id: "operacao",
         title: "Definir operações e serviços",
         steps: [
