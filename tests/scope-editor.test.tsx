@@ -109,7 +109,7 @@ describe("Manutenção do escopo", () => {
     expect(state.lookup).toHaveBeenCalledTimes(1);
   });
 
-  it("formata o CNAE do cartão CNPJ, preserva a descrição avulsa e avança", async () => {
+  it("preserva o CNAE do cartão CNPJ e o secundário sem código ao avançar", async () => {
     const initial = companyDraft();
     render(<Editor initial={initial} />);
     const main = screen.getByLabelText(/^CNAE principal/);
@@ -118,13 +118,13 @@ describe("Manutenção do escopo", () => {
     const description = "Outros representantes comerciais e agentes do comércio especializado em produtos não especificados anteriormente";
     fireEvent.change(main, { target: { value: "46.23-1-09 - " + activity } });
     fireEvent.blur(main);
-    expect(screen.getByDisplayValue("4623-1/09 - " + activity)).toBeTruthy();
+    expect(screen.getByDisplayValue("46.23-1-09 - " + activity)).toBeTruthy();
     fireEvent.change(secondary, { target: { value: description } });
     expect(screen.getByText(/atividades sem código/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Próximo" }));
     await waitFor(() => expect(state.push).toHaveBeenCalled());
     expect(state.save.mock.calls[0][0].sobreEmpresa).toMatchObject({
-      cnaePrincipal: "4623-1/09 - " + activity,
+      cnaePrincipal: "46.23-1-09 - " + activity,
       cnaeSecundario: description,
     });
   });
@@ -141,11 +141,12 @@ describe("Manutenção do escopo", () => {
     expect(state.push).not.toHaveBeenCalled();
   });
 
-  it("normaliza dados antigos mesmo ao publicar sem abrir Sobre a Empresa", async () => {
+  it("publica sem reformatar CNAEs legados de uma etapa não visitada", async () => {
     state.query = "step=ANEXOS";
     const initial = companyDraft();
     initial.sobreEmpresa.cnaePrincipal = "Comércio atacadista";
-    initial.sobreEmpresa.cnaeSecundario = " 4618499 | Representantes\r\n\r\nServiços 24 horas";
+    const secondary = "4618499 - Representantes\n4623-1/09 - Comércio\nServiços 24 horas";
+    initial.sobreEmpresa.cnaeSecundario = secondary;
     initial.operacao.tipos = ["EXPORTACAO"];
     initial.operacao.exportacao = ExportacaoSchema.parse({
       analistaDA: ["analista"], produtosExportados: "Peças",
@@ -167,7 +168,7 @@ describe("Manutenção do escopo", () => {
     await waitFor(() => expect(state.publish).toHaveBeenCalledOnce());
     expect(state.save.mock.calls[0][0].sobreEmpresa).toMatchObject({
       cnaePrincipal: "Comércio atacadista",
-      cnaeSecundario: "4618-4/99 - Representantes\nServiços 24 horas",
+      cnaeSecundario: secondary,
     });
   });
 

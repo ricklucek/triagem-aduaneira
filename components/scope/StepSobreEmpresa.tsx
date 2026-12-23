@@ -23,7 +23,7 @@ import type { ClientApi } from "@/lib/api/types/client-api";
 import { formatCNPJ } from "@/utils/format";
 import { clientsApi } from "@/lib/api/services/clients";
 import { publicApi } from "@/lib/api/services/public";
-import { formatCnae, parseCnae, parseCnaeLines } from "@/domain/scope/cnae";
+import { formatCnae, checkCnae, checkCnaeLines } from "@/domain/scope/cnae";
 
 type Props = {
   form: EscopoForm;
@@ -43,8 +43,8 @@ export default function StepSobreEmpresa({
   onExistingScopeChange,
 }: Props) {
   const s = form.sobreEmpresa;
-  const principal = parseCnae(s.cnaePrincipal ?? "");
-  const secondary = parseCnaeLines(s.cnaeSecundario);
+  const principal = checkCnae(s.cnaePrincipal ?? "");
+  const secondary = checkCnaeLines(s.cnaeSecundario);
   const [loadingCnpj, setLoadingCnpj] = useState(false);
   const [lookupError, setLookupError] = useState<string | null>(null);
   const [checkingScope, setCheckingScope] = useState(false);
@@ -334,18 +334,13 @@ export default function StepSobreEmpresa({
             required
             hint={principal.missingCode
               ? "Sem código. A descrição será salva como informada."
-              : "Ex.: 46.23-1-09 - Comércio atacadista. A máscara é automática."}
+              : "Cole como no cartão CNPJ. Ex.: 46.23-1-09 - Comércio atacadista."}
             error={errors.cnaePrincipal ? principal.error : undefined}
           >
             <TextInput
               invalid={Boolean(errors.cnaePrincipal && principal.error)}
               name="cnaePrincipal"
               value={s.cnaePrincipal ?? ""}
-              onBlur={() => {
-                if (!principal.error && principal.value !== s.cnaePrincipal) {
-                  patch({ cnaePrincipal: principal.value });
-                }
-              }}
               onChange={(e) => patch({ cnaePrincipal: e.target.value })}
             />
           </Field>
@@ -360,11 +355,6 @@ export default function StepSobreEmpresa({
               invalid={Boolean(errors.cnaeSecundario && secondary.error)}
               name="cnaeSecundario"
               value={s.cnaeSecundario ?? ""}
-              onBlur={() => {
-                if (!secondary.error && secondary.value !== (s.cnaeSecundario ?? "")) {
-                  patch({ cnaeSecundario: secondary.value });
-                }
-              }}
               onChange={(e) => patch({ cnaeSecundario: e.target.value })}
               className="min-h-32"
             />

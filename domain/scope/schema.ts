@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { parseCnae, parseCnaeLines } from "./cnae";
+import { checkCnae, checkCnaeLines } from "./cnae";
 import { getIcmsDestinations } from "./destination";
 
 export const SimNaoSchema = z.enum(["SIM", "NAO"]);
@@ -676,11 +676,11 @@ export const EscopoSchema = z
         .min(1, "Endereço do escritório é obrigatório"),
       enderecoCompletoArmazem: z.string().trim().optional().nullable(),
       cnaePrincipal: z.string().superRefine((value, ctx) => {
-        const { error } = parseCnae(value);
+        const { error } = checkCnae(value);
         if (error) ctx.addIssue({ code: "custom", message: error });
       }),
       cnaeSecundario: z.string().nullish().superRefine((value, ctx) => {
-        const { error } = parseCnaeLines(value);
+        const { error } = checkCnaeLines(value);
         if (error) ctx.addIssue({ code: "custom", message: error });
       }),
       regimeTributacao: RegimeTributacaoSchema,

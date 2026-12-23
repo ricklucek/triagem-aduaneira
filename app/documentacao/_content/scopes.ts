@@ -62,7 +62,7 @@ export const scopes: Topic[] = [
         title: "Preencher o CNAE principal e os secundários",
         text: "Em **Sobre a Empresa**, informe uma atividade principal. Os **CNAEs secundários** são opcionais. Cole uma atividade por linha.",
         bullets: [
-          "Com código: cole o código e a descrição. Por exemplo, **46.23-1-09** e **4623109** aparecem como **4623-1/09** ao sair do campo. A descrição permanece depois do código.",
+          "Com código: cole o código e a descrição como aparecem no cartão CNPJ. **46.23-1-09**, **4623-1/09** e **4623109** representam a mesma atividade. Não é preciso trocar a pontuação. Na consulta automática, a tela usa o formato do cartão.",
           "Sem código: digite a descrição. O aviso permite continuar e o sistema mantém o texto sem atribuir um número.",
           "Se começar pelo código, confira os sete dígitos e acrescente a descrição. Nos secundários, a mensagem indica a linha a corrigir, contando também as linhas em branco."
         ],

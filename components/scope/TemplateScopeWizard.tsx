@@ -13,7 +13,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { EtapaFormulario, EscopoForm } from "@/domain/scope/types";
-import { normalizeScopeCnaes } from "@/domain/scope/cnae";
 import StepSobreEmpresa from "./StepSobreEmpresa";
 import StepContatos from "./StepContatos";
 import StepOperacao from "./StepOperacao";
@@ -123,7 +122,7 @@ export default function TemplateScopeWizard({
       setSaving(true);
       try {
         TemplateScopeSchema.parse({ ...templateConfig, draft: data });
-        await onSave(normalizeScopeCnaes(data));
+        await onSave(data);
         setSavedMessage("Salvo automaticamente");
         return true;
       } catch (error) {

@@ -119,7 +119,7 @@ export const reference: Topic[] = [
         title: "Quais dados a API verifica?",
         bullets: [
           "**Consultas:** na listagem de escopos, o Marshmallow verifica, entre outros parâmetros, a situação permitida, o tamanho da página e o ponto de início dos resultados.",
-          "**Gravação:** o serviço combina o JSON recebido com a estrutura padrão do formulário e as configurações da organização. A interface formata o CNAE antes de enviá-lo. A API padroniza os códigos reconhecidos, preserva descrições sem código e trata o CNPJ sem a máscara para localizar a empresa.",
+          "**Gravação:** o serviço combina o JSON recebido com a estrutura padrão do formulário e as configurações da organização. O formulário aceita o CNAE do cartão CNPJ e o formato com barra. A API preserva descrições sem código e trata o CNPJ sem a máscara para localizar a empresa.",
           "**Vínculos:** antes de associar o cliente, o serviço verifica se já existe outro escopo para a mesma empresa. Na alteração em massa, confere também a função da pessoa de destino e a compatibilidade da operação."
         ],
         note: "Normalizar um dado não comprova que ele é verdadeiro. Remover a máscara de um CNPJ, consultar o cadastro público e verificar se há escopo vinculado são três operações diferentes. As verificações de preenchimento do formulário e as da API não são idênticas."

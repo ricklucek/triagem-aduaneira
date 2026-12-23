@@ -21,7 +21,6 @@ import {
   validarEtapa,
   validarFormularioCompleto,
 } from "@/domain/scope/validate";
-import { normalizeScopeCnaes } from "@/domain/scope/cnae";
 import StepSobreEmpresa from "./StepSobreEmpresa";
 import StepContatos from "./StepContatos";
 import StepOperacao from "./StepOperacao";
@@ -274,12 +273,8 @@ export default function ScopeWizard({
       setSaveError("");
       setSaving(true);
       try {
-        const normalized = normalizeScopeCnaes(data);
-        if (normalized !== data) {
-          setForm((current) => current === data ? normalized : current);
-        }
-        await onSave(normalized);
-        setLastSaved(normalized);
+        await onSave(data);
+        setLastSaved(data);
         return true;
       } catch (error) {
         setSaveError("Erro ao salvar");
@@ -300,7 +295,7 @@ export default function ScopeWizard({
         setSaving(false);
       }
     },
-    [onSave, setForm, showConflictFromCnpj],
+    [onSave, showConflictFromCnpj],
   );
 
   function navigateToStep(nextStep: ScopeStep) {
